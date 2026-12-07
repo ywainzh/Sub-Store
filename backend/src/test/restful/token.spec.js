@@ -427,4 +427,40 @@ describe('token routes', function () {
         expect(found.usedCount).to.equal(1);
         expect(state[TOKENS_KEY][0].usedCount).to.equal(1);
     });
+
+    it('stores a valid configFile on sub/col shares and rejects missing configFile', function () {
+        state.files = [{ name: 'Clash-Full', type: 'mihomoConfig', sourceType: 'local' }];
+
+        const valid = createTokenItem(
+            {
+                type: 'sub',
+                name: 'shared-sub',
+                token: 'with-config-token',
+                configFile: 'Clash-Full',
+            },
+            {},
+        );
+        expect(valid.configFile).to.equal('Clash-Full');
+        expect(state[TOKENS_KEY][0].configFile).to.equal('Clash-Full');
+
+        let capturedError;
+        try {
+            createTokenItem(
+                {
+                    type: 'sub',
+                    name: 'shared-sub',
+                    token: 'bad-config-token',
+                    configFile: 'Missing-Config',
+                },
+                {},
+            );
+        } catch (error) {
+            capturedError = error;
+        }
+
+        expect(capturedError).to.include({
+            type: 'RequestInvalidError',
+            code: 'INVALID_CONFIG_FILE',
+        });
+    });
 });

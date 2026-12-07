@@ -1101,6 +1101,10 @@ export default {
     "createTimeLabel": "Создано: ",
     "magicPathErrorNotify": "Переменная SUB_STORE_FRONTEND_BACKEND_PATH должна начинаться с символа /, пожалуйста, проверьте конфигурацию!",
     "createShare": {
+      "configFile": {
+        "label": "Шаблон конфига (опц.)",
+        "none": "По умолчанию (только узлы)"
+      },
       "expirationMode": {
         "label": "Режим деактивации",
         "duration": "По длительности",

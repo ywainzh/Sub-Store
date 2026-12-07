@@ -1058,4 +1058,45 @@ describe('download routes', function () {
         expect(decrypted).to.include('VLESS WS');
         await expectDecryptFailure(res.sent, sourcePair['age-secret-key']);
     });
+
+    it('renders a bound configFile template using the shared subscription nodes', async function () {
+        state[FILES_KEY] = [
+            {
+                name: 'Clash-Template',
+                type: 'mihomoConfig',
+                sourceType: 'local',
+                content: 'mode: rule\nproxies: []\nrules:\n  - MATCH,DIRECT\n',
+                process: [
+                    {
+                        type: 'Add Proxies From Subscription Operator',
+                        args: {
+                            sourceType: 'collection',
+                            sourceName: 'other-unused-col',
+                            position: 'replace',
+                        },
+                    },
+                ],
+            },
+        ];
+
+        const res = await requestShareSubscription({
+            query: {},
+            shareToken: {
+                type: 'sub',
+                name: 'local-vless',
+                configFile: 'Clash-Template',
+            },
+        });
+
+        expect(res.headers['Content-Type']).to.equal(
+            'text/plain; charset=utf-8',
+        );
+        expect(res.sent).to.include('mode: rule');
+        expect(res.sent).to.include('name: VLESS WS');
+        expect(res.sent).to.include('MATCH,DIRECT');
+        // Stored template must not be mutated
+        expect(state[FILES_KEY][0].process[0].args.sourceName).to.equal(
+            'other-unused-col',
+        );
+    });
 });

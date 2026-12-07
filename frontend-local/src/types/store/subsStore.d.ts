@@ -139,6 +139,7 @@ interface Share {
   isIconColor?: boolean | null;
   iconFit?: ImageFit | null;
   token?: string | null;
+  configFile?: string | null;
   'age-public-key'?: string | null;
   mode?: 'duration' | 'datetime' | 'count' | null;
   expiresIn?: string | null;
@@ -161,6 +162,7 @@ interface SharePayload {
   isIconColor?: boolean | null;
   iconFit?: ImageFit | null;
   token?: string | null;
+  configFile?: string | null;
   'age-public-key'?: string | null;
 }
 

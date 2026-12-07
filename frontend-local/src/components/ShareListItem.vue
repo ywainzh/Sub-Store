@@ -93,9 +93,15 @@
         </div>
 
         <div
-          v-if="!appearanceSetting.isSimpleMode && shareTags.length > 0"
+          v-if="!appearanceSetting.isSimpleMode && (shareTags.length > 0 || configFile)"
           class="modern-card__tags"
         >
+          <span
+            v-if="configFile"
+            class="modern-card__tag modern-card__tag--config"
+          >
+            {{ t("specificWord.config") }}: {{ configFileDisplayName }}
+          </span>
           <span v-for="item in shareTags" :key="item" class="modern-card__tag">
             {{ item }}
           </span>
@@ -162,7 +168,7 @@
 
       <div class="modern-card__tools">
         <button
-          v-if="type !== 'file'"
+          v-if="type !== 'file' && !configFile"
           type="button"
           class="card-tool-btn"
           :disabled="props.disabled"
@@ -266,6 +272,12 @@ const isDualNonSimpleMode = computed(() => {
 });
 const type = computed(() => props?.data?.type);
 const token = computed(() => props?.data?.token);
+const configFile = computed(() => props?.data?.configFile || "");
+const configFileDisplayName = computed(() => {
+  if (!configFile.value) return "";
+  const matched = subsStore.getOneFile(configFile.value);
+  return matched?.displayName || matched?.["display-name"] || configFile.value;
+});
 const shareTags = computed(() => normalizeTagArray(props?.data?.tag));
 const expiresTime = computed(() => formatShareTimestamp(props?.data?.exp));
 const createTime = computed(() => formatShareTimestamp(props?.data?.createdAt));
@@ -440,7 +452,7 @@ const getShareUrl = () => {
 };
 
 const onClickPreviews = () => {
-  if (props.disabled || type.value === "file") {
+  if (props.disabled || type.value === "file" || Boolean(configFile.value)) {
     return;
   }
   const url = getShareUrl();
@@ -484,4 +496,11 @@ const onClickPreviews = () => {
 
 <style lang="scss" scoped>
 @import "@/assets/styles/modern-card.scss";
+
+.modern-card__tag--config {
+  color: var(--primary-color);
+  background: color-mix(in srgb, var(--primary-color) 12%, transparent);
+  border-color: color-mix(in srgb, var(--primary-color) 24%, transparent);
+  font-weight: 500;
+}
 </style>

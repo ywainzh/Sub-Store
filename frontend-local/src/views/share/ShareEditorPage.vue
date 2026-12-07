@@ -87,6 +87,25 @@
           </nut-form-item>
 
           <nut-form-item
+            v-if="selectedSourceType !== 'file'"
+            :label="$t(`sharePage.createShare.configFile.label`)"
+            prop="configFile"
+          >
+            <select v-model="form.configFile" class="config-file-select">
+              <option value="">
+                {{ $t(`sharePage.createShare.configFile.none`) }}
+              </option>
+              <option
+                v-for="item in configFileOptions"
+                :key="item.value"
+                :value="item.value"
+              >
+                {{ item.label }}
+              </option>
+            </select>
+          </nut-form-item>
+
+          <nut-form-item
             :label="$t(`sharePage.createShare.expirationMode.label`)"
             prop="expirationMode"
           >
@@ -600,6 +619,7 @@ const SHARE_COUNT_MAX_LENGTH = String(MAX_SHARE_COUNT).length;
 const form = reactive({
   sourceType: "" as ShareSourceType | "",
   sourceName: "",
+  configFile: "",
   expirationMode: "duration" as ShareExpirationMode,
   expiresValue: "",
   usedCount: "",
@@ -725,7 +745,7 @@ const sourceOptions = computed(() => {
     });
   }
 
-  if (subsStore.files.length > 0) {
+  if (isEditMode.value && selectedSourceType.value === "file" && subsStore.files.length > 0) {
     options.push({
       value: "file",
       text: t("specificWord.config"),
@@ -734,6 +754,13 @@ const sourceOptions = computed(() => {
   }
 
   return options;
+});
+
+const configFileOptions = computed(() => {
+  return subsStore.files.map((item) => ({
+    value: item.name,
+    label: item.displayName || item["display-name"] || item.name,
+  }));
 });
 
 const sourceTypeLabel = computed(() => {
@@ -815,6 +842,7 @@ const resetFormState = () => {
   sourceModel.value = [];
   form.sourceType = "";
   form.sourceName = "";
+  form.configFile = "";
   form.expirationMode = "duration";
   form.expiresValue = "";
   form.usedCount = "";
@@ -865,6 +893,10 @@ const hydrateForm = () => {
 
   form.sourceType = activeSource.type;
   form.sourceName = activeSource.name;
+  form.configFile =
+    routeMode.value === "edit" && activeSource.type !== "file"
+      ? activeSource.configFile || ""
+      : "";
   syncSourceModel();
   const expirationState = getShareExpirationFormState({
     mode: activeSource.mode,
@@ -1432,6 +1464,10 @@ const getSubmitParams = async (): Promise<ShareToken | null> => {
     remark: form.remark || "",
     tag: normalizeTagArray(form.tag),
   };
+  const configFile = form.configFile.trim();
+  if (selectedSourceType.value !== "file" && configFile) {
+    payload.configFile = configFile;
+  }
   const iconFit = normalizeOptionalImageFit(form.iconFit);
   if (iconFit) {
     payload.iconFit = iconFit;
@@ -1959,6 +1995,23 @@ watch(
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+}
+
+.config-file-select {
+  width: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--primary-text-color);
+  font-size: 14px;
+  text-align: right;
+  text-align-last: right;
+  cursor: pointer;
+
+  option {
+    background: var(--card-color);
+    color: var(--primary-text-color);
   }
 }
 

@@ -1047,6 +1047,10 @@ export default {
     createTimeLabel: "Created: ",
     magicPathErrorNotify: "SUB_STORE_FRONTEND_BACKEND_PATH should start with /, please check the configuration!",
     createShare: {
+      configFile: {
+        label: "Config Template (Optional)",
+        none: "Default (Nodes Only)",
+      },
       expirationMode: {
         label: "Invalidation Mode",
         duration: "By Duration",

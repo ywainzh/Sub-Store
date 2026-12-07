@@ -46,22 +46,21 @@
             <button
               type="button"
               class="card-btn card-btn--primary card-btn--compact"
-              :class="{ 'is-copied': isCopied }"
-              @pointerdown.stop
-              @click.stop="onClickPrimaryAction"
-            >
-              <font-awesome-icon :icon="primaryActionIcon" />
-              <span>{{ primaryActionLabel }}</span>
-            </button>
-            <button
-              type="button"
-              class="card-tool-btn card-tool-btn--compact"
-              :title="t('cardActions.edit')"
-              :aria-label="t('cardActions.edit')"
               @pointerdown.stop
               @click.stop="onClickEdit"
             >
               <font-awesome-icon icon="fa-solid fa-pen-nib" />
+              <span>{{ t("cardActions.edit") }}</span>
+            </button>
+            <button
+              type="button"
+              class="card-tool-btn card-tool-btn--compact"
+              :title="t('cardActions.preview')"
+              :aria-label="t('cardActions.preview')"
+              @pointerdown.stop
+              @click.stop="previewFile"
+            >
+              <font-awesome-icon icon="fa-solid fa-eye" />
             </button>
             <button
               type="button"
@@ -121,37 +120,25 @@
         <button
           type="button"
           class="card-btn card-btn--primary"
-          :class="{ 'is-copied': isCopied }"
-          @pointerdown.stop
-          @click.stop="onClickPrimaryAction"
-        >
-          <font-awesome-icon :icon="primaryActionIcon" />
-          <span>{{ primaryActionLabel }}</span>
-        </button>
-
-        <button
-          type="button"
-          class="card-btn card-btn--secondary"
           @pointerdown.stop
           @click.stop="onClickEdit"
         >
           <font-awesome-icon icon="fa-solid fa-pen-nib" />
           <span>{{ t("cardActions.edit") }}</span>
         </button>
-      </div>
 
-      <div class="modern-card__tools">
         <button
           type="button"
-          class="card-tool-btn"
-          :title="t('cardActions.preview')"
-          :aria-label="t('cardActions.preview')"
+          class="card-btn card-btn--secondary"
           @pointerdown.stop
           @click.stop="previewFile"
         >
           <font-awesome-icon icon="fa-solid fa-eye" />
+          <span>{{ t("cardActions.preview") }}</span>
         </button>
+      </div>
 
+      <div class="modern-card__tools">
         <button
           type="button"
           class="card-tool-btn card-tool-btn--danger"
@@ -179,7 +166,7 @@
 <script lang="ts" setup>
 import { Toast } from "@nutui/nutui";
 import { storeToRefs } from "pinia";
-import { computed, onBeforeUnmount, ref } from "vue";
+import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 
@@ -188,27 +175,18 @@ import { useSubsApi } from "@/api/subs";
 import clashmetaIcon from "@/assets/icons/clashmeta_color.png";
 import logoIcon from "@/assets/icons/logo.png";
 import logoRedIcon from "@/assets/icons/logo-red.png";
-import { useBackend } from "@/hooks/useBackend";
-import { useHostAPI } from "@/hooks/useHostAPI";
 import { usePopupRoute } from "@/hooks/usePopupRoute";
-import { useAppNotifyStore } from "@/store/appNotify";
 import { useGlobalStore } from "@/store/global";
 import { useSettingsStore } from "@/store/settings";
 import { useSubsStore } from "@/store/subs";
-import { copyText } from "@/utils/clipboard";
 import { openDeleteDialog } from "@/utils/deleteDialog";
 import { isMihomoConfigFileType } from "@/utils/fileType";
 import { createGithubProxyUrlRewriter } from "@/utils/githubProxy";
 import { resolveImageFit } from "@/utils/iconFit";
 import { formatPreviewError } from "@/utils/previewError";
-import {
-  findActiveShareBySource,
-  getSharePublicUrl,
-} from "@/utils/share";
 import FilePreview from "@/views/FilePreview.vue";
 
 const { t } = useI18n();
-const { env } = useBackend();
 
 const props = defineProps<{
   type: "sub" | "collection" | "file";
@@ -218,8 +196,6 @@ const props = defineProps<{
   disabled?: boolean;
   isDualColumn?: boolean;
 }>();
-
-const emit = defineEmits(["share"]);
 
 let scrollTop = 0;
 const filePreviewIsVisible = ref(false);
@@ -235,14 +211,6 @@ const subsApi = useSubsApi();
 const filesApi = useFilesApi();
 const { appearanceSetting, githubProxy, githubProxyRegex } =
   storeToRefs(settingsStore);
-const { showNotify } = useAppNotifyStore();
-const { currentUrl: host, currentShareBaseUrl } = useHostAPI();
-
-const isCopied = ref(false);
-let copyResetTimer: ReturnType<typeof setTimeout> | null = null;
-onBeforeUnmount(() => {
-  if (copyResetTimer) clearTimeout(copyResetTimer);
-});
 
 const displayName =
   props[props.type].displayName ||
@@ -301,50 +269,6 @@ const simpleDetailLine = computed(() => {
     return flow.value;
   }
   return [flow.value, remarkText.value].filter(Boolean).join(" · ");
-});
-
-const shareBtnVisible = computed(() => {
-  return Boolean(env.value?.feature?.share);
-});
-const secretPath = computed(() => {
-  return env.value?.meta?.node?.env?.SUB_STORE_FRONTEND_BACKEND_PATH || "";
-});
-const activeShare = computed(() => {
-  if (!shareBtnVisible.value) return null;
-  return findActiveShareBySource(subsStore.shares, "file", name);
-});
-const activeShareUrl = computed(() => {
-  if (!activeShare.value?.token) return "";
-  try {
-    return getSharePublicUrl({
-      host: host.value,
-      shareBaseUrl: currentShareBaseUrl.value,
-      secretPath: secretPath.value,
-      type: "file",
-      name,
-      token: activeShare.value.token,
-    });
-  } catch {
-    return "";
-  }
-});
-const hasActiveShare = computed(() => Boolean(activeShareUrl.value));
-const primaryActionMode = computed<"copyShare" | "createShare" | "copy">(() => {
-  if (!shareBtnVisible.value) return "copy";
-  return hasActiveShare.value ? "copyShare" : "createShare";
-});
-const primaryActionLabel = computed(() => {
-  if (isCopied.value) return t("cardActions.copied");
-  if (primaryActionMode.value === "copyShare") return t("cardActions.copyShare");
-  if (primaryActionMode.value === "createShare") {
-    return t("cardActions.createShare");
-  }
-  return t("cardActions.copy");
-});
-const primaryActionIcon = computed(() => {
-  if (isCopied.value) return "fa-solid fa-check";
-  if (primaryActionMode.value === "createShare") return "fa-solid fa-share-nodes";
-  return "fa-solid fa-clone";
 });
 
 const closePreview = () => {
@@ -437,50 +361,6 @@ const onClickDelete = () => {
     confirmText: t("subPage.deleteSub.btn.confirm"),
     onConfirm: () => onDeleteConfirm(),
   });
-};
-
-const onClickShareLink = async () => {
-  emit("share", props.file, props.type);
-};
-
-const markCopied = () => {
-  isCopied.value = true;
-  if (copyResetTimer) clearTimeout(copyResetTimer);
-  copyResetTimer = setTimeout(() => {
-    isCopied.value = false;
-  }, 1500);
-};
-
-const onClickPrimaryAction = async () => {
-  if (primaryActionMode.value === "createShare") {
-    await onClickShareLink();
-    return;
-  }
-  if (primaryActionMode.value === "copyShare") {
-    try {
-      await copyText(activeShareUrl.value);
-      markCopied();
-      showNotify({ title: t("sharePage.copyShare.succeedNotify") });
-    } catch (error) {
-      Toast.fail(
-        t("filePage.copyNotify.failed", { e: error?.message ?? String(error) }),
-      );
-    }
-    return;
-  }
-
-  const path = `/api/file/${encodeURIComponent(name)}`;
-  const url = `${host.value}${path}`;
-
-  try {
-    await copyText(url);
-    markCopied();
-    showNotify({ title: t("filePage.copyNotify.succeed", { path }) });
-  } catch (error) {
-    Toast.fail(
-      t("filePage.copyNotify.failed", { e: error?.message ?? String(error) }),
-    );
-  }
 };
 </script>
 

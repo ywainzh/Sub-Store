@@ -373,6 +373,23 @@ function createTokenItem(payload, options = {}) {
     delete safePayload.expiresUnit;
     delete safePayload.count;
     delete safePayload.usedCount;
+    const rawConfigFile =
+        typeof safePayload.configFile === 'string'
+            ? safePayload.configFile.trim()
+            : '';
+    if (rawConfigFile && (type === 'sub' || type === 'col')) {
+        const files = $.read(FILES_KEY) || [];
+        const configFile = files.find((item) => item.name === rawConfigFile);
+        if (!configFile) {
+            throw new RequestInvalidError(
+                'INVALID_CONFIG_FILE',
+                `config file ${rawConfigFile} not found`,
+            );
+        }
+        safePayload.configFile = rawConfigFile;
+    } else {
+        delete safePayload.configFile;
+    }
     normalizeAgePublicKeyConfig(safePayload);
     const tokenData = {
         ...safePayload,

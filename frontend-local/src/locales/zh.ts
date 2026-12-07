@@ -1008,6 +1008,10 @@ export default {
     createTimeLabel: "创建：",
     magicPathErrorNotify: "SUB_STORE_FRONTEND_BACKEND_PATH 必须以 / 开头，当前分享链接异常，请检查运行环境",
     createShare: {
+      configFile: {
+        label: "配置模板（可选）",
+        none: "默认（仅节点）",
+      },
       expirationMode: {
         label: "失效方式",
         duration: "按时长",

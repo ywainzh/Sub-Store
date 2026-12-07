@@ -1,5 +1,5 @@
 import { getPlatformFromHeaders } from '@/utils/user-agent';
-import { COLLECTIONS_KEY, SUBS_KEY } from '@/constants';
+import { COLLECTIONS_KEY, FILES_KEY, SUBS_KEY } from '@/constants';
 import { findByName } from '@/utils/database';
 import { getFlowHeaders, normalizeFlowHeader } from '@/utils/flow';
 import $ from '@/core/app';
@@ -46,6 +46,64 @@ function getMihomoExternalOptions(query) {
         mihomoMergeName,
         mihomoLocalPort,
     };
+}
+
+function resolveRequestShareToken(req, type, name) {
+    if (!req?.path?.startsWith('/share/')) {
+        return null;
+    }
+    return (
+        req.subStoreShareToken ||
+        (req.query?.token
+            ? findShareToken({
+                  token: req.query.token,
+                  type,
+                  name,
+                  pathname: req.path,
+              })
+            : null)
+    );
+}
+
+function buildRuntimeConfigFileForShare(file, sourceType, sourceName) {
+    const runtimeFile = JSON.parse(JSON.stringify(file));
+    const processList = Array.isArray(runtimeFile.process)
+        ? runtimeFile.process
+        : [];
+    let replacedAddProxies = false;
+    runtimeFile.process = processList.map((item) => {
+        if (item?.type === 'Add Proxies From Subscription Operator') {
+            replacedAddProxies = true;
+            return {
+                ...item,
+                args: {
+                    ...(item.args || {}),
+                    sourceType,
+                    sourceName,
+                },
+            };
+        }
+        return item;
+    });
+    if (!replacedAddProxies) {
+        if (
+            runtimeFile.sourceType === 'subscription' ||
+            runtimeFile.sourceType === 'collection'
+        ) {
+            runtimeFile.sourceType = sourceType;
+            runtimeFile.sourceName = sourceName;
+        } else {
+            runtimeFile.process.unshift({
+                type: 'Add Proxies From Subscription Operator',
+                args: {
+                    sourceType,
+                    sourceName,
+                    position: 'replace',
+                },
+            });
+        }
+    }
+    return runtimeFile;
 }
 
 export default function register($app) {
@@ -276,38 +334,81 @@ async function downloadSubscription(req, res) {
                 );
                 ua = reqUA;
             }
-            const opt = {
-                type: 'subscription',
-                name,
-                platform,
-                url,
-                ua,
-                content,
-                mergeSources,
-                ignoreFailedRemoteSub,
-                produceType,
-                produceOpts: {
-                    'include-unsupported-proxy': includeUnsupportedProxy,
-                    useMihomoExternal,
-                    merge: mihomoMerge,
-                    mergeName: mihomoMergeName,
-                    mihomoExternal,
-                    localPort: mihomoLocalPort,
-                    prettyYaml,
-                },
-                $options,
-                proxy,
-                noCache,
-                noFlow,
-            };
-            if (_fakeNode || _fakeSub) {
-                if (_fakeNode) {
-                    $.info(`返回假节点信息`);
+            const shareToken =
+                isShareRoute && !_fakeNode && !_fakeSub
+                    ? resolveRequestShareToken(req, 'sub', name)
+                    : null;
+            const configFileName =
+                typeof shareToken?.configFile === 'string'
+                    ? shareToken.configFile.trim()
+                    : '';
+            let runtimeConfigFile = null;
+            let fileOutput = null;
+            let output;
+            if (configFileName) {
+                const configFile = findByName(
+                    $.read(FILES_KEY) || [],
+                    configFileName,
+                );
+                if (!configFile) {
+                    return failed(
+                        res,
+                        new ResourceNotFoundError(
+                            'RESOURCE_NOT_FOUND',
+                            `Config file ${configFileName} does not exist!`,
+                        ),
+                        404,
+                    );
                 }
-                delete opt.name;
-                opt.subscription = fakeSub;
+                runtimeConfigFile = buildRuntimeConfigFileForShare(
+                    configFile,
+                    'subscription',
+                    name,
+                );
+                fileOutput = await produceArtifact({
+                    type: 'file',
+                    name: runtimeConfigFile.name,
+                    file: runtimeConfigFile,
+                    $options,
+                    proxy,
+                    noCache,
+                    all: true,
+                });
+                output = fileOutput?.$content ?? '';
+            } else {
+                const opt = {
+                    type: 'subscription',
+                    name,
+                    platform,
+                    url,
+                    ua,
+                    content,
+                    mergeSources,
+                    ignoreFailedRemoteSub,
+                    produceType,
+                    produceOpts: {
+                        'include-unsupported-proxy': includeUnsupportedProxy,
+                        useMihomoExternal,
+                        merge: mihomoMerge,
+                        mergeName: mihomoMergeName,
+                        mihomoExternal,
+                        localPort: mihomoLocalPort,
+                        prettyYaml,
+                    },
+                    $options,
+                    proxy,
+                    noCache,
+                    noFlow,
+                };
+                if (_fakeNode || _fakeSub) {
+                    if (_fakeNode) {
+                        $.info(`返回假节点信息`);
+                    }
+                    delete opt.name;
+                    opt.subscription = fakeSub;
+                }
+                output = await produceArtifact(opt);
             }
-            const output = await produceArtifact(opt);
             let flowInfo;
             if (
                 sub.source !== 'local' ||
@@ -424,13 +525,14 @@ async function downloadSubscription(req, res) {
                 }
             }
 
-            if (platform === 'JSON') {
+            const effectiveOptions = fileOutput?.$options ?? $options;
+            if (!runtimeConfigFile && platform === 'JSON') {
                 res.set('Content-Type', 'application/json;charset=utf-8');
             } else {
                 res.set('Content-Type', 'text/plain; charset=utf-8');
             }
-            if ($options?._res?.headers) {
-                Object.entries($options._res.headers).forEach(
+            if (effectiveOptions?._res?.headers) {
+                Object.entries(effectiveOptions._res.headers).forEach(
                     ([key, value]) => {
                         if (value == null) {
                             res.removeHeader(key);
@@ -440,16 +542,18 @@ async function downloadSubscription(req, res) {
                     },
                 );
             }
-            if ($options?._res?.status) {
-                res.status($options._res.status);
+            if (effectiveOptions?._res?.status) {
+                res.status(effectiveOptions._res.status);
             }
             const body = await applyResponseTransformers({
                 res,
                 body: output,
-                process: sub.process,
-                targetPlatform: platform,
-                source: { [sub.name]: sub },
-                $options,
+                process: runtimeConfigFile ? runtimeConfigFile.process : sub.process,
+                targetPlatform: runtimeConfigFile ? undefined : platform,
+                source: runtimeConfigFile
+                    ? { $file: runtimeConfigFile }
+                    : { [sub.name]: sub },
+                $options: effectiveOptions,
                 executionContext: { noFlow },
             });
             res.send(
@@ -463,6 +567,7 @@ async function downloadSubscription(req, res) {
                             name,
                             findShareToken,
                         }),
+                        ...(runtimeConfigFile ? [runtimeConfigFile] : []),
                         sub,
                     ],
                 }),
@@ -602,28 +707,71 @@ async function downloadCollection(req, res) {
 
     if (collection) {
         try {
+            const isShareRoute = req.path?.startsWith('/share/');
             const noFlow = req.query.noFlow || collection.noFlow;
-            const output = await produceArtifact({
-                type: 'collection',
-                name,
-                platform,
-                ignoreFailedRemoteSub,
-                produceType,
-                produceOpts: {
-                    'include-unsupported-proxy': includeUnsupportedProxy,
-                    useMihomoExternal,
-                    merge: mihomoMerge,
-                    mergeName: mihomoMergeName,
-                    mihomoExternal,
-                    localPort: mihomoLocalPort,
-                    prettyYaml,
-                },
-                $options,
-                proxy,
-                noCache,
-                noFlow,
-                ua: reqUA,
-            });
+            const shareToken = isShareRoute
+                ? resolveRequestShareToken(req, 'col', name)
+                : null;
+            const configFileName =
+                typeof shareToken?.configFile === 'string'
+                    ? shareToken.configFile.trim()
+                    : '';
+            let runtimeConfigFile = null;
+            let fileOutput = null;
+            let output;
+            if (configFileName) {
+                const configFile = findByName(
+                    $.read(FILES_KEY) || [],
+                    configFileName,
+                );
+                if (!configFile) {
+                    return failed(
+                        res,
+                        new ResourceNotFoundError(
+                            'RESOURCE_NOT_FOUND',
+                            `Config file ${configFileName} does not exist!`,
+                        ),
+                        404,
+                    );
+                }
+                runtimeConfigFile = buildRuntimeConfigFileForShare(
+                    configFile,
+                    'collection',
+                    name,
+                );
+                fileOutput = await produceArtifact({
+                    type: 'file',
+                    name: runtimeConfigFile.name,
+                    file: runtimeConfigFile,
+                    $options,
+                    proxy,
+                    noCache,
+                    all: true,
+                });
+                output = fileOutput?.$content ?? '';
+            } else {
+                output = await produceArtifact({
+                    type: 'collection',
+                    name,
+                    platform,
+                    ignoreFailedRemoteSub,
+                    produceType,
+                    produceOpts: {
+                        'include-unsupported-proxy': includeUnsupportedProxy,
+                        useMihomoExternal,
+                        merge: mihomoMerge,
+                        mergeName: mihomoMergeName,
+                        mihomoExternal,
+                        localPort: mihomoLocalPort,
+                        prettyYaml,
+                    },
+                    $options,
+                    proxy,
+                    noCache,
+                    noFlow,
+                    ua: reqUA,
+                });
+            }
             let subUserInfoOfSub;
             // 默认透传第一个子订阅的流量信息，除非 firstSubFlow 显式设置为 false
             if (!noFlow && collection.firstSubFlow !== false) {
@@ -769,13 +917,14 @@ async function downloadCollection(req, res) {
                     res.set('plan-name', headers['plan-name']);
                 }
             }
-            if (platform === 'JSON') {
+            const effectiveOptions = fileOutput?.$options ?? $options;
+            if (!runtimeConfigFile && platform === 'JSON') {
                 res.set('Content-Type', 'application/json;charset=utf-8');
             } else {
                 res.set('Content-Type', 'text/plain; charset=utf-8');
             }
-            if ($options?._res?.headers) {
-                Object.entries($options._res.headers).forEach(
+            if (effectiveOptions?._res?.headers) {
+                Object.entries(effectiveOptions._res.headers).forEach(
                     ([key, value]) => {
                         if (value == null) {
                             res.removeHeader(key);
@@ -785,16 +934,20 @@ async function downloadCollection(req, res) {
                     },
                 );
             }
-            if ($options?._res?.status) {
-                res.status($options._res.status);
+            if (effectiveOptions?._res?.status) {
+                res.status(effectiveOptions._res.status);
             }
             const body = await applyResponseTransformers({
                 res,
                 body: output,
-                process: collection.process,
-                targetPlatform: platform,
-                source: { _collection: collection },
-                $options,
+                process: runtimeConfigFile
+                    ? runtimeConfigFile.process
+                    : collection.process,
+                targetPlatform: runtimeConfigFile ? undefined : platform,
+                source: runtimeConfigFile
+                    ? { $file: runtimeConfigFile }
+                    : { _collection: collection },
+                $options: effectiveOptions,
                 executionContext: { noFlow },
             });
             res.send(
@@ -808,6 +961,7 @@ async function downloadCollection(req, res) {
                             name,
                             findShareToken,
                         }),
+                        ...(runtimeConfigFile ? [runtimeConfigFile] : []),
                         collection,
                     ],
                 }),
