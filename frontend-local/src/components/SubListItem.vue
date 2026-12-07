@@ -1,351 +1,302 @@
 <template>
-  <nut-swipe
-    ref="swipe"
-    class="sub-item-swipe"
-    :class="{ 'is-dual-column': props.isDualColumn }"
-    :disabled="props.disabled"
-    @close="setIsMoveClose()"
-    @open="setIsMoveOpen()"
+  <div
+    class="modern-card sub-item-wrapper"
+    :class="{
+      'is-dual-column': props.isDualColumn,
+      'is-simple': appearanceSetting.isSimpleMode,
+      'is-paused': hasAvailability && availability && !availability.active,
+      disabled: props.disabled,
+    }"
+    :style="{ padding: itemPadding, '--icon-fit': iconFit }"
+    @click="handleContentClick"
   >
-    <div
-      class="sub-item-wrapper"
-      :class="{ 'is-dual-column': props.isDualColumn }"
-      :style="{ padding: itemPadding, '--icon-fit': iconFit }"
-      @click="handleContentClick"
-    >
+    <div class="modern-card__body">
       <div
-        v-if="
-          appearanceSetting.subProgressStyle === 'background' &&
-          typeof flow === 'object' &&
-          flow.progress
-        "
-        class="progress"
-        :style="{ width: `${flow.progress * 100}%` }"
-      ></div>
-      <!-- compareSub -->
-      <div
-        class="sub-img-wrappers"
-        :style="{ 'margin-top': imageMarginTop }"
-        @click.stop="compareSub"
+        v-if="appearanceSetting.isShowIcon"
+        class="modern-card__avatar"
       >
-        <!-- icon visible -->
-        <div v-if="appearanceSetting.isShowIcon">
-          <div v-if="isIconColor">
-            <nut-avatar
-              v-if="props[props.type].icon"
-              :size="avatarSize"
-              :url="rewriteGithubUrl(props[props.type].icon)"
-              bg-color=""
-            />
-            <nut-avatar
-              v-else
-              :size="avatarSize"
-              :url="rewriteGithubUrl(icon)"
-              bg-color=""
-            />
-          </div>
-          <div v-else>
-            <nut-avatar
-              class="sub-item-customer-icon"
-              :size="avatarSize"
-              :url="rewriteGithubUrl(props[props.type].icon || icon)"
-              bg-color=""
-            />
-          </div>
-        </div>
+        <nut-avatar
+          :class="{ 'modern-card__customer-icon': !isIconColor }"
+          :size="avatarSize"
+          :url="rewriteGithubUrl(props[props.type].icon || icon)"
+          bg-color=""
+        />
       </div>
-      <div class="sub-item-content">
-        <div class="sub-item-title-wrapper">
-          <h3
-            v-if="!appearanceSetting.isSimpleMode"
-            class="sub-item-title"
-            :title="displayName"
-          >
-            <span class="sub-item-name">{{ displayName }}</span>
-            <!-- <span v-if="appOpenBtnVisible" class="app-url" @click.stop="openAppUrl" :title="typeof flow === 'object' ? flow.appUrl : ''">
-              <font-awesome-icon icon="fa-solid fa-square-arrow-up-right" />
-            </span> -->
-            <span v-for="i in tag" :key="i" class="tag">
-              <nut-tag>{{ i }}</nut-tag>
-            </span>
-          </h3>
-          <h3
-            v-else
-            class="sub-item-title"
-            style="color: var(--primary-text-color); font-size: 16px"
-            :title="displayName"
-          >
-            <span class="sub-item-name">{{ displayName }}</span>
-            <!-- <span v-if="appOpenBtnVisible" class="app-url" @click.stop="openAppUrl" :title="typeof flow === 'object' ? flow.appUrl : ''">
-              <font-awesome-icon icon="fa-solid fa-square-arrow-up-right" />
-            </span> -->
-            <span v-for="i in tag" :key="i" class="tag">
-              <nut-tag>{{ i }}</nut-tag>
-            </span>
+
+      <div class="modern-card__main">
+        <div class="modern-card__header">
+          <h3 class="modern-card__title" :title="displayName">
+            {{ displayName }}
           </h3>
 
-          <!-- onClickCopyLink 拷贝 -->
-          <div
-            class="sub-item-menu"
-            :class="{ 'simple-mode': appearanceSetting.isSimpleMode }"
-          >
-            <!-- 更多 -->
-            <button
-              v-if="appearanceSetting.isSubItemMenuFold"
-              class="compare-sub-link"
-              @click.stop="switchItemMenuVisible"
-            >
-              <font-awesome-icon
-                :icon="
-                  itemMenuVisible
-                    ? 'fa-solid fa-angle-right'
-                    : 'fa-solid fa-ellipsis'
+          <template v-if="!appearanceSetting.isSimpleMode">
+            <div v-if="hasAvailability" class="modern-card__status">
+              <span
+                class="modern-card__badge modern-card__badge--dot"
+                :class="
+                  availability?.active
+                    ? 'modern-card__badge--success'
+                    : 'modern-card__badge--muted'
                 "
+                :title="availabilityCheckedAt"
+                aria-live="polite"
+              >
+                {{ availabilityLabel }}
+                <span
+                  v-if="availability?.partial"
+                  class="modern-card__badge-sub"
+                >
+                  · {{ availability.availableSources }}/{{ availability.sourceCount }}
+                </span>
+              </span>
+              <StateSwitch
+                :model-value="
+                  availability?.active ?? props[props.type].enabled !== false
+                "
+                :label="t('availability.switchLabel', { name: displayName })"
+                :loading="availabilityBusy"
+                :disabled="!availability"
+                @update:model-value="onToggleAvailability"
               />
-            </button>
-            <template
-              v-if="itemMenuVisible || !appearanceSetting.isSubItemMenuFold"
-            >
-              <!-- 官网 -->
-              <button
-                v-if="appOpenBtnVisible && !appearanceSetting.hidePublicLinkActionButton"
-                class="compare-sub-link"
-                @click.stop="openAppUrl"
-              >
-                <font-awesome-icon icon="fa-solid fa-square-arrow-up-right" />
-              </button>
-              <!-- 预览 -->
-              <button
-                v-if="!appearanceSetting.isShowIcon"
-                class="compare-sub-link"
-                @click.stop="compareSub"
-              >
-                <font-awesome-icon icon="fa-solid fa-eye" />
-              </button>
-              <!-- 分享 -->
-              <button
-                v-if="shareBtnVisible"
-                class="public-link-action"
-                @click.stop="onClickShareLink"
-              >
-                <font-awesome-icon icon="fa-solid fa-share-nodes" />
-              </button>
-              <button class="copy-sub-link" @click.stop="onClickCopyLink">
-                <font-awesome-icon icon="fa-solid fa-clone" />
-              </button>
-            </template>
-            <!-- 刷新 -->
+            </div>
+          </template>
+
+          <div v-else class="modern-card__simple-actions">
             <button
-              v-if="
-                props.type === 'sub' &&
-                (!appearanceSetting.isSimpleMode ||
-                  appearanceSetting.isSimpleReicon)
-              "
-              class="refresh-sub-flow"
+              type="button"
+              class="card-btn card-btn--primary card-btn--compact"
+              :class="{ 'is-copied': isCopied }"
+              @pointerdown.stop
+              @click.stop="onClickPrimaryAction"
+            >
+              <font-awesome-icon :icon="primaryActionIcon" />
+              <span>{{ primaryActionLabel }}</span>
+            </button>
+            <button
+              v-if="props.type === 'sub' && appearanceSetting.isSimpleReicon"
+              type="button"
+              class="card-tool-btn card-tool-btn--compact"
+              :class="{ 'is-spinning': availabilityBusy }"
               :disabled="availabilityBusy"
-              :title="hasAvailability ? t('availability.check') : undefined"
-              :aria-label="hasAvailability ? t('availability.check') : undefined"
+              :title="t('cardActions.refresh')"
+              :aria-label="t('cardActions.refresh')"
+              @pointerdown.stop
               @click.stop="onClickRefresh"
             >
               <font-awesome-icon icon="fa-solid fa-arrow-rotate-right" />
             </button>
-            <!-- 编辑 -->
             <button
-              v-if="!appearanceSetting.isSimpleMode"
-              class="copy-sub-link"
+              type="button"
+              class="card-tool-btn card-tool-btn--compact"
+              :title="t('cardActions.edit')"
+              :aria-label="t('cardActions.edit')"
+              @pointerdown.stop
               @click.stop="onClickEdit"
             >
               <font-awesome-icon icon="fa-solid fa-pen-nib" />
             </button>
-            <button v-else class="refresh-sub-flow" @click.stop="onClickEdit">
-              <font-awesome-icon icon="fa-solid fa-pen-nib" />
-            </button>
-            <!-- 打开侧边栏 -->
             <button
-              v-if="!isMobile()"
-              ref="moreAction"
-              class="copy-sub-link"
-              @click.stop="swipeController"
+              type="button"
+              class="card-tool-btn card-tool-btn--compact card-tool-btn--danger"
+              :title="t('cardActions.delete')"
+              :aria-label="t('cardActions.delete')"
+              @pointerdown.stop
+              @click.stop="onClickDelete"
             >
-              <font-awesome-icon icon="fa-solid fa-angles-right" />
+              <font-awesome-icon icon="fa-solid fa-trash-can" />
             </button>
+            <StateSwitch
+              v-if="hasAvailability"
+              :model-value="
+                availability?.active ?? props[props.type].enabled !== false
+              "
+              :label="t('availability.switchLabel', { name: displayName })"
+              :loading="availabilityBusy"
+              :disabled="!availability"
+              @update:model-value="onToggleAvailability"
+            />
           </div>
         </div>
-        <div v-if="hasAvailability" class="sub-item-availability">
-          <span class="availability-label" :class="{ paused: !availability?.active }" :title="availabilityCheckedAt" aria-live="polite">
-            {{ availabilityLabel }}
-            <span v-if="availability?.partial" class="availability-count"> · {{ t('availability.partial', { available: availability.availableSources, total: availability.sourceCount }) }}</span>
-          </span>
-          <StateSwitch
-            :model-value="availability?.active ?? props[props.type].enabled !== false"
-            :label="t('availability.switchLabel', { name: displayName })"
-            :loading="availabilityBusy"
-            :disabled="!availability"
-            @update:model-value="onToggleAvailability"
-          />
-        </div>
-        <template v-if="!appearanceSetting.isSimpleMode">
-          <template v-if="isDualNonSimpleMode">
-            <p class="sub-item-detail">
-              <span :title="nonSimpleLineTitle">
-                {{ nonSimplePrimaryLine }}
-              </span>
-            </p>
-            <p class="sub-item-remark dual-non-simple-second-line">
-              <span :title="nonSimpleLineTitle">
-                {{ nonSimpleSecondLine }}
-              </span>
-            </p>
-          </template>
-          <template v-else>
-            <p v-if="type === 'sub'" class="sub-item-detail">
-              <template v-if="typeof flow === 'string'">
-                <span>
-                  {{ flow }}
-                </span>
-              </template>
-              <template v-else-if="typeof flow === 'object'">
-                <span :title="flow.planName">
-                  {{ flow.firstLine }}
-                </span>
-                <span :title="flow.planName">{{ flow.secondLine }}</span>
-              </template>
-            </p>
-            <p v-else-if="type === 'collection'" class="sub-item-detail">
-              {{ collectionDetail }}
-            </p>
-            <p v-if="remark" class="sub-item-remark">
-              <span>{{ remarkText }}</span>
-            </p>
-          </template>
-        </template>
 
-        <template v-else>
-          <p v-if="type === 'sub'" class="sub-item-detail-isSimple">
-            <template v-if="typeof flow === 'string'">
-              <span style="font-weight: normal">
-                {{ simpleSubDetailLine }}
-              </span>
-            </template>
-            <template v-else-if="typeof flow === 'object'">
-              <span
-                v-if="simpleSubDetailLine"
-                style="font-weight: normal"
-                :title="flow.planName"
+        <div
+          v-if="!appearanceSetting.isSimpleMode && hasTags"
+          class="modern-card__tags"
+        >
+          <span v-for="i in tag" :key="i" class="modern-card__tag">
+            {{ i }}
+          </span>
+        </div>
+
+        <div class="modern-card__meta">
+          <template v-if="!appearanceSetting.isSimpleMode">
+            <template v-if="isDualNonSimpleMode">
+              <p
+                v-if="nonSimplePrimaryLine"
+                class="modern-card__line modern-card__line--single"
+                :title="nonSimpleLineTitle || nonSimplePrimaryLine"
               >
-                {{ simpleSubDetailLine }}
-              </span>
+                {{ nonSimplePrimaryLine }}
+              </p>
+              <p
+                v-if="nonSimpleSecondLine"
+                class="modern-card__line modern-card__line--single modern-card__line--subtle"
+                :title="nonSimpleLineTitle || nonSimpleSecondLine"
+              >
+                {{ nonSimpleSecondLine }}
+              </p>
             </template>
-          </p>
-          <p v-else-if="type === 'collection'" class="sub-item-detail-isSimple">
-            {{ simpleCollectionDetailLine }}
-          </p>
+            <template v-else>
+              <template v-if="type === 'sub'">
+                <p
+                  v-if="typeof flow === 'string'"
+                  class="modern-card__line"
+                >
+                  {{ flow }}
+                </p>
+                <template v-else-if="typeof flow === 'object'">
+                  <p
+                    v-if="flow.firstLine"
+                    class="modern-card__line"
+                    :title="flow.planName"
+                  >
+                    {{ flow.firstLine }}
+                  </p>
+                  <p
+                    v-if="flow.secondLine"
+                    class="modern-card__line modern-card__line--subtle"
+                    :title="flow.planName"
+                  >
+                    {{ flow.secondLine }}
+                  </p>
+                </template>
+              </template>
+              <p
+                v-else-if="type === 'collection'"
+                class="modern-card__line"
+              >
+                {{ collectionDetail }}
+              </p>
+              <p
+                v-if="remarkText"
+                class="modern-card__line modern-card__line--subtle"
+              >
+                {{ remarkText }}
+              </p>
+            </template>
+          </template>
+
+          <template v-else>
+            <p
+              v-if="type === 'sub' && simpleSubDetailLine"
+              class="modern-card__line modern-card__line--single"
+              :title="typeof flow === 'object' ? flow.planName : undefined"
+            >
+              {{ simpleSubDetailLine }}
+            </p>
+            <p
+              v-else-if="type === 'collection' && simpleCollectionDetailLine"
+              class="modern-card__line modern-card__line--single"
+            >
+              {{ simpleCollectionDetailLine }}
+            </p>
+            <p
+              v-if="
+                remarkText &&
+                appearanceSetting.isSimpleShowRemark &&
+                !shouldInlineRemarkInSecondLine
+              "
+              class="modern-card__line modern-card__line--single modern-card__line--subtle"
+            >
+              {{ remarkText }}
+            </p>
+          </template>
+
           <p
-            v-if="remark && appearanceSetting.isSimpleShowRemark && !shouldInlineRemarkInSecondLine"
-            class="sub-item-remark"
+            v-if="collectionFlowDetail"
+            class="modern-card__line modern-card__line--single modern-card__line--subtle collection-flow-detail"
+            :title="collectionFlowDetail"
           >
-            <span>{{ remarkText }}</span>
+            {{ collectionFlowDetail }}
           </p>
-        </template>
-        <p v-if="collectionFlowDetail" class="sub-item-remark collection-flow-detail" :title="collectionFlowDetail">
-          {{ collectionFlowDetail }}
-        </p>
+        </div>
+
+        <div
+          v-if="showFlowProgressBar"
+          class="modern-card__progress"
+          :aria-label="`${flowProgressPercent}%`"
+        >
+          <div class="modern-card__progress-track">
+            <div
+              class="modern-card__progress-fill"
+              :style="{ width: `${flowProgressPercent}%` }"
+            />
+          </div>
+          <span class="modern-card__progress-pct">{{ flowProgressPercent }}%</span>
+        </div>
       </div>
     </div>
-    <!-- 加入判断 开启拖动不显示 -->
-    <template v-if="appearanceSetting.isLeftRight" #left>
-      <!-- Copy -->
-      <div class="sub-item-swipe-btn-wrapper">
-        <nut-button
-          shape="square"
-          type="primary"
-          class="sub-item-swipe-btn"
-          @click="onClickCopyConfig"
-        >
-          <font-awesome-icon icon="fa-solid fa-paste" />
-        </nut-button>
-      </div>
-      <div class="sub-item-swipe-btn-wrapper">
-        <nut-button
-          shape="square"
-          type="success"
-          class="sub-item-swipe-btn"
-          @click="onClickExport"
-        >
-          <font-awesome-icon icon="fa-solid fa-file-export" />
-        </nut-button>
-      </div>
-      <!-- preview -->
-      <!-- <div class="sub-item-swipe-btn-wrapper">
-        <nut-button shape="square" type="success" class="sub-item-swipe-btn" @click="onClickPreview">
-          <font-awesome-icon icon="fa-solid fa-eye" />
-        </nut-button>
-      </div> -->
-      <!-- del -->
-      <div class="sub-item-swipe-btn-wrapper">
-        <nut-button
-          shape="square"
-          type="danger"
-          class="sub-item-swipe-btn"
-          @click="onClickDelete"
-        >
-          <font-awesome-icon icon="fa-solid fa-trash-can" />
-        </nut-button>
-      </div>
-    </template>
 
-    <template v-else #right>
-      <div class="sub-item-swipe-btn-wrapper">
-        <nut-button
-          shape="square"
-          type="primary"
-          class="sub-item-swipe-btn"
-          @click.stop="onClickCopyConfig"
+    <div v-if="!appearanceSetting.isSimpleMode" class="modern-card__footer">
+      <div class="modern-card__pills">
+        <button
+          type="button"
+          class="card-btn card-btn--primary"
+          :class="{ 'is-copied': isCopied }"
+          @pointerdown.stop
+          @click.stop="onClickPrimaryAction"
         >
-          <font-awesome-icon icon="fa-solid fa-paste" />
-        </nut-button>
-      </div>
-      <div class="sub-item-swipe-btn-wrapper">
-        <nut-button
-          shape="square"
-          type="success"
-          class="sub-item-swipe-btn"
-          @click="onClickExport"
+          <font-awesome-icon :icon="primaryActionIcon" />
+          <span>{{ primaryActionLabel }}</span>
+        </button>
+
+        <button
+          type="button"
+          class="card-btn card-btn--secondary"
+          @pointerdown.stop
+          @click.stop="onClickEdit"
         >
-          <font-awesome-icon icon="fa-solid fa-file-export" />
-        </nut-button>
+          <font-awesome-icon icon="fa-solid fa-pen-nib" />
+          <span>{{ t("cardActions.edit") }}</span>
+        </button>
       </div>
-      <div class="sub-item-swipe-btn-wrapper">
-        <nut-button
-          shape="square"
-          type="danger"
-          class="sub-item-swipe-btn"
+
+      <div class="modern-card__tools">
+        <button
+          v-if="props.type === 'sub'"
+          type="button"
+          class="card-tool-btn"
+          :class="{ 'is-spinning': availabilityBusy }"
+          :disabled="availabilityBusy"
+          :title="hasAvailability ? t('availability.check') : t('cardActions.refresh')"
+          :aria-label="hasAvailability ? t('availability.check') : t('cardActions.refresh')"
+          @pointerdown.stop
+          @click.stop="onClickRefresh"
+        >
+          <font-awesome-icon icon="fa-solid fa-arrow-rotate-right" />
+        </button>
+
+        <button
+          type="button"
+          class="card-tool-btn card-tool-btn--danger"
+          :title="t('cardActions.delete')"
+          :aria-label="t('cardActions.delete')"
+          @pointerdown.stop
           @click.stop="onClickDelete"
         >
           <font-awesome-icon icon="fa-solid fa-trash-can" />
-        </nut-button>
+        </button>
       </div>
-    </template>
-  </nut-swipe>
-
-  <CompareTable
-    v-if="compareTableIsVisible"
-    :name="name"
-    :compare-data="compareData"
-    :show-refresh="true"
-    @closeCompare="closeCompare"
-    @refresh="refreshCompare"
-  />
+    </div>
+  </div>
 </template>
 
 <script lang="ts" setup>
 import { Dialog, Toast } from "@nutui/nutui";
 import dayjs from "dayjs";
 import { storeToRefs } from "pinia";
-import { computed, createVNode, ref, toRaw } from "vue";
-import { copyText } from "@/utils/clipboard";
+import { computed, createVNode, onBeforeUnmount, ref, toRaw } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRoute, useRouter } from "vue-router";
+import { useRouter } from "vue-router";
 
 import { useSubsApi } from "@/api/subs";
 import logoIcon from "@/assets/icons/logo.png";
@@ -354,18 +305,20 @@ import PreviewPanel from "@/components/PreviewPanel.vue";
 import StateSwitch from "@/components/StateSwitch.vue";
 import { useBackend } from "@/hooks/useBackend";
 import { useHostAPI } from "@/hooks/useHostAPI";
-import { usePopupRoute } from "@/hooks/usePopupRoute";
 import { useAppNotifyStore } from "@/store/appNotify";
 import { useGlobalStore } from "@/store/global";
 import { useSettingsStore } from "@/store/settings";
 import { useSubsStore } from "@/store/subs";
+import { copyText } from "@/utils/clipboard";
+import { openDeleteDialog } from "@/utils/deleteDialog";
 import { getString } from "@/utils/flowTransfer";
 import { createGithubProxyUrlRewriter } from "@/utils/githubProxy";
 import { resolveImageFit } from "@/utils/iconFit";
-import { isMobile } from "@/utils/isMobile";
-import { openDeleteDialog } from "@/utils/deleteDialog";
-import { downloadBlobResponse } from "@/utils/download";
-import CompareTable from "@/views/CompareTable.vue";
+import { isValidResourceName } from "@/utils/resourceName";
+import {
+  findActiveShareBySource,
+  getSharePublicUrl,
+} from "@/utils/share";
 
 const props = defineProps<{
   type: "sub" | "collection";
@@ -377,86 +330,94 @@ const props = defineProps<{
 const emit = defineEmits(["update:visible", "share"]);
 
 const { t } = useI18n();
-
 const { env } = useBackend();
-const hasAvailability = computed(() => !!env.value.feature?.subscriptionAvailability);
+const router = useRouter();
+const globalStore = useGlobalStore();
+const subsStore = useSubsStore();
+const subsApi = useSubsApi();
+const settingsStore = useSettingsStore();
+const { appearanceSetting, githubProxy, githubProxyRegex } =
+  storeToRefs(settingsStore);
+const { isFlowFetching } = storeToRefs(globalStore);
+const { showNotify } = useAppNotifyStore();
+const { currentUrl: host, currentShareBaseUrl } = useHostAPI();
+
+const hasAvailability = computed(
+  () => !!env.value.feature?.subscriptionAvailability,
+);
 const availabilityBusy = ref(false);
-const availability = computed(() => (props.type === 'sub' ? subsStore.subscriptionStatuses : subsStore.collectionStatuses).find(item => item.name === props[props.type].name));
-const availabilityLabel = computed(() => t(`availability.${availability.value?.active ? 'enabled' : availability.value?.reason || 'unchecked'}`));
+const availability = computed(() =>
+  (props.type === "sub"
+    ? subsStore.subscriptionStatuses
+    : subsStore.collectionStatuses
+  ).find((item) => item.name === props[props.type].name),
+);
+const availabilityLabel = computed(() =>
+  t(
+    `availability.${
+      availability.value?.active
+        ? "enabled"
+        : availability.value?.reason || "unchecked"
+    }`,
+  ),
+);
 const availabilityCheckedAt = computed(() => {
   const status = availability.value;
-  return status?.checkedAt ? t('availability.checked', { time: dayjs(status.checkedAt).format('MM-DD HH:mm') }) : t('availability.unchecked');
+  return status?.checkedAt
+    ? t("availability.checked", {
+        time: dayjs(status.checkedAt).format("MM-DD HH:mm"),
+      })
+    : t("availability.unchecked");
 });
+
 const onToggleAvailability = async (enabled: boolean) => {
   if (availabilityBusy.value) return;
   availabilityBusy.value = true;
   try {
-    const result = await subsStore.setAvailability(props.type, props[props.type].name, enabled);
-    showNotify({ title: t(`availability.${result?.active ? 'enabled' : result?.reason || 'empty'}`) });
+    const result = await subsStore.setAvailability(
+      props.type,
+      props[props.type].name,
+      enabled,
+    );
+    showNotify({
+      title: t(
+        `availability.${result?.active ? "enabled" : result?.reason || "empty"}`,
+      ),
+    });
   } catch {
-    showNotify({ type: 'danger', title: t('availability.changeFailed') });
+    showNotify({ type: "danger", title: t("availability.changeFailed") });
   } finally {
     availabilityBusy.value = false;
   }
 };
 
-// console.log('props.disabled')
-// console.log(props.disabled)
-let scrollTop = 0;
-
-const compareTableIsVisible = ref(false);
-usePopupRoute(compareTableIsVisible);
-
-const moreAction = ref();
-const swipe = ref();
-const swipeIsOpen = ref(false);
-const compareData = ref();
-const router = useRouter();
-const route = useRoute();
-const globalStore = useGlobalStore();
-const subsStore = useSubsStore();
-const subsApi = useSubsApi();
-const settingsStore = useSettingsStore();
-const { appearanceSetting, githubProxy, githubProxyRegex } = storeToRefs(settingsStore);
-
-const {
-  isFlowFetching,
-  // isSimpleMode,
-  // isLeftRight,
-  // isIconColor,
-  // isSimpleReicon,
-  // isDefaultIcon,
-  // subProgressStyle,
-} = storeToRefs(globalStore);
-const { showNotify } = useAppNotifyStore();
-const { currentUrl: host } = useHostAPI();
+const isCopied = ref(false);
+let copyResetTimer: ReturnType<typeof setTimeout> | null = null;
+onBeforeUnmount(() => {
+  if (copyResetTimer) clearTimeout(copyResetTimer);
+});
 
 const displayName =
-  props[props.type].displayName || props[props.type]["display-name"] || props[props.type].name;
+  props[props.type].displayName ||
+  props[props.type]["display-name"] ||
+  props[props.type].name;
 
 const name = props[props.type].name;
 const tag = props[props.type].tag;
+const hasTags = computed(() => Array.isArray(tag) && tag.length > 0);
 const remark = props[props.type].remark;
-const remarkText = computed(() => {
-  if (remark) {
-    return remark;
-  } else {
-    return "";
-  }
-});
+const remarkText = computed(() => remark || "");
+
 const shouldInlineRemarkInSecondLine = computed(() => {
   return Boolean(
-    props.isDualColumn
-    && appearanceSetting.value.isSimpleMode
-    && remarkText.value
-    && appearanceSetting.value.isSimpleShowRemark
+    props.isDualColumn &&
+      appearanceSetting.value.isSimpleMode &&
+      remarkText.value &&
+      appearanceSetting.value.isSimpleShowRemark,
   );
 });
 const isDualNonSimpleMode = computed(() => {
-  return Boolean(
-    props.isDualColumn
-    && !appearanceSetting.value.isSimpleMode,
-  );
+  return Boolean(props.isDualColumn && !appearanceSetting.value.isSimpleMode);
 });
 const { flows } = storeToRefs(subsStore);
 
@@ -465,15 +426,11 @@ const icon = computed(() => {
 });
 const avatarSize = computed(() => {
   if (appearanceSetting.value.isSimpleMode) return "36";
-  return props.isDualColumn ? "40" : "48";
+  return props.isDualColumn ? "40" : "44";
 });
 const itemPadding = computed(() => {
-  if (appearanceSetting.value.isSimpleMode) return "9px";
-  return props.isDualColumn ? "12px" : "16px";
-});
-const imageMarginTop = computed(() => {
-  if (appearanceSetting.value.isSimpleMode) return "5px";
-  return props.isDualColumn ? "2px" : "0";
+  if (appearanceSetting.value.isSimpleMode) return "10px 12px";
+  return props.isDualColumn ? "13px 14px" : "15px 16px";
 });
 const githubUrlRewriter = computed(() => {
   return createGithubProxyUrlRewriter(githubProxy.value, githubProxyRegex.value);
@@ -486,18 +443,26 @@ const isIconColor = computed(() => {
   return props[props.type].isIconColor !== false;
 });
 const iconFit = computed(() => {
-  return resolveImageFit(props[props.type].iconFit, appearanceSetting.value.iconFit);
+  return resolveImageFit(
+    props[props.type].iconFit,
+    appearanceSetting.value.iconFit,
+  );
 });
 
 const collectionDetail = computed(() => {
-  const nameList = props?.collection.subscriptions || [];
-  const subTags = props?.collection.subscriptionTags || [];
+  const nameList = props?.collection?.subscriptions || [];
+  const subTags = props?.collection?.subscriptionTags || [];
   if (nameList.length === 0 && subTags.length === 0) {
     return t("subPage.collectionItem.noSub");
   } else {
-    const displayNameList = nameList.map((name) => {
-      const sub = subsStore.getOneSub(name);
-      return sub?.displayName || sub?.["display-name"] || sub?.name || `${name}(🚫)`;
+    const displayNameList = nameList.map((subName) => {
+      const sub = subsStore.getOneSub(subName);
+      return (
+        sub?.displayName ||
+        sub?.["display-name"] ||
+        sub?.name ||
+        `${subName}(🚫)`
+      );
     });
     if (nameList.length === 0) {
       return `${t("subPage.collectionItem.containTag")}: ${subTags.join(", ")}`;
@@ -512,11 +477,11 @@ const collectionDetail = computed(() => {
     )} | ${t("subPage.collectionItem.contain")}: ${displayNameList.join(", ")}`;
   }
 });
+
 const appendRemarkToSimpleDetailLine = (value: string) => {
   if (!shouldInlineRemarkInSecondLine.value) {
     return value;
   }
-
   return [value, remarkText.value].filter(Boolean).join(" · ");
 };
 const simpleCollectionDetailLine = computed(() => {
@@ -524,10 +489,17 @@ const simpleCollectionDetailLine = computed(() => {
 });
 
 const flowSub = computed(() => {
-  if (props.type === 'sub') return props.sub;
-  if (!hasAvailability.value || props.collection.noFlow || props.collection.firstSubFlow === false) return;
+  if (props.type === "sub") return props.sub;
+  if (
+    !hasAvailability.value ||
+    props.collection?.noFlow ||
+    props.collection?.firstSubFlow === false
+  ) {
+    return;
+  }
   return subsStore.getOneSub(availability.value?.firstAvailable);
 });
+
 const flow = computed(() => {
   const sub = flowSub.value;
   if (sub) {
@@ -545,15 +517,19 @@ const flow = computed(() => {
     if (isFlowFetching.value && !urlList.includes(sub.url))
       return t("subPage.subItem.loading");
 
-    const target = toRaw(
-      flows.value[sub.url] || flows.value[sub.name],
+    const target = toRaw(flows.value[sub.url] || flows.value[sub.name]);
+    const status = subsStore.subscriptionStatuses.find(
+      (item) => item.name === sub.name,
     );
-    const status = subsStore.subscriptionStatuses.find(item => item.name === sub.name);
-    const observed = (status?.sources.find(item => item.active) || status?.sources[0])?.flow;
+    const observed = (
+      status?.sources.find((item) => item.active) || status?.sources[0]
+    )?.flow;
     if (observed && !observed.usage && observed.expires) {
       return {
-        firstLine: t('subPage.subItem.noFlowInfo'),
-        secondLine: `${t('subPage.subItem.expires')}: ${dayjs.unix(observed.expires).format('YYYY-MM-DD HH:mm')}`,
+        firstLine: t("subPage.subItem.noFlowInfo"),
+        secondLine: `${t("subPage.subItem.expires")}: ${dayjs
+          .unix(observed.expires)
+          .format("YYYY-MM-DD HH:mm")}`,
       };
     }
     if (!target) {
@@ -674,26 +650,54 @@ const flow = computed(() => {
     };
   }
 });
-const collectionFlowDetail = computed(() => {
-  if (props.type !== 'collection' || !flowSub.value || typeof flow.value !== 'object' || !('progress' in flow.value)) return '';
-  const source = flowSub.value.displayName || flowSub.value.name;
-  return [t('availability.flowSource', { name: source }), flow.value.firstLine, flow.value.secondLine].filter(Boolean).join(' · ');
+
+const showFlowProgressBar = computed(() => {
+  return (
+    !appearanceSetting.value.isSimpleMode &&
+    appearanceSetting.value.subProgressStyle !== "hidden" &&
+    typeof flow.value === "object" &&
+    typeof flow.value.progress === "number"
+  );
 });
-const simpleSubDetailLine = computed(() => {
-  if (props.type !== "sub") {
+const flowProgressPercent = computed(() => {
+  if (typeof flow.value !== "object" || typeof flow.value.progress !== "number") {
+    return 0;
+  }
+  return Math.min(100, Math.max(0, Math.round(flow.value.progress * 100)));
+});
+
+const collectionFlowDetail = computed(() => {
+  if (
+    props.type !== "collection" ||
+    !flowSub.value ||
+    typeof flow.value !== "object" ||
+    !("progress" in flow.value)
+  ) {
     return "";
   }
+  const source = flowSub.value.displayName || flowSub.value.name;
+  return [
+    t("availability.flowSource", { name: source }),
+    flow.value.firstLine,
+    flow.value.secondLine,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+});
 
+const simpleSubDetailLine = computed(() => {
+  if (props.type !== "sub" || !flow.value) {
+    return "";
+  }
   if (typeof flow.value === "string") {
     return appendRemarkToSimpleDetailLine(flow.value);
   }
-
   const baseLine = flow.value.secondLine
     ? `${flow.value.firstLine} · ${flow.value.secondLine}`
     : flow.value.firstLine;
-
   return appendRemarkToSimpleDetailLine(baseLine);
 });
+
 const nonSimpleLineTitle = computed(() => {
   return props.type === "sub" && typeof flow.value === "object"
     ? flow.value.planName
@@ -703,242 +707,106 @@ const nonSimplePrimaryLine = computed(() => {
   if (props.type === "collection") {
     return collectionDetail.value;
   }
-
+  if (!flow.value) return "";
   if (typeof flow.value === "string") {
     return flow.value;
   }
-
   return flow.value.firstLine;
 });
 const nonSimpleSecondLine = computed(() => {
-  if (props.type === "collection") {
+  if (props.type === "collection" || !flow.value || typeof flow.value === "string") {
     return remarkText.value;
   }
-
-  if (typeof flow.value === "string") {
-    return remarkText.value;
-  }
-
   return [flow.value.secondLine, remarkText.value].filter(Boolean).join(" · ");
 });
 
-const closeCompare = () => {
-  document.querySelector("html").style["overflow-y"] = "";
-  document.querySelector("html").style.height = "";
-  document.body.style.height = "";
-  document.body.style["overflow-y"] = "";
-  (document.querySelector("#app") as HTMLElement).style["overflow-y"] = "";
-  (document.querySelector("#app") as HTMLElement).style.height = "";
-
-  compareTableIsVisible.value = false;
-
-  window.scrollTo({
-    top: scrollTop,
-    behavior: "instant" as any,
-  });
-
-  router.back();
-};
-
-const appOpenBtnVisible = computed(() => {
-  return (
-    props.type === "sub" && typeof flow.value === "object" && flow.value?.appUrl
-  );
+const shareBtnVisible = computed(() => {
+  return Boolean(env.value?.feature?.share);
+});
+const secretPath = computed(() => {
+  return env.value?.meta?.node?.env?.SUB_STORE_FRONTEND_BACKEND_PATH || "";
+});
+const shareSourceType = computed<"sub" | "col">(() =>
+  props.type === "collection" ? "col" : "sub",
+);
+const activeShare = computed(() => {
+  if (!shareBtnVisible.value) return null;
+  return findActiveShareBySource(subsStore.shares, shareSourceType.value, name);
+});
+const activeShareUrl = computed(() => {
+  if (!activeShare.value?.token) return "";
+  try {
+    return getSharePublicUrl({
+      host: host.value,
+      shareBaseUrl: currentShareBaseUrl.value,
+      secretPath: secretPath.value,
+      type: shareSourceType.value,
+      name,
+      token: activeShare.value.token,
+    });
+  } catch {
+    return "";
+  }
+});
+const hasActiveShare = computed(() => Boolean(activeShareUrl.value));
+const primaryActionMode = computed<"copyShare" | "createShare" | "copy">(() => {
+  if (!shareBtnVisible.value) return "copy";
+  return hasActiveShare.value ? "copyShare" : "createShare";
+});
+const primaryActionLabel = computed(() => {
+  if (isCopied.value) return t("cardActions.copied");
+  if (primaryActionMode.value === "copyShare") return t("cardActions.copyShare");
+  if (primaryActionMode.value === "createShare") {
+    return t("cardActions.createShare");
+  }
+  return t("cardActions.copy");
+});
+const primaryActionIcon = computed(() => {
+  if (isCopied.value) return "fa-solid fa-check";
+  if (primaryActionMode.value === "createShare") return "fa-solid fa-share-nodes";
+  return "fa-solid fa-clone";
 });
 
-const itemMenuVisible = ref(false);
-
-const switchItemMenuVisible = () => {
-  itemMenuVisible.value = !itemMenuVisible.value;
-};
-
-const openAppUrl = () => {
-  console.log("flow", flow.value);
-  if (typeof flow.value === "object" && flow.value?.appUrl) {
-    window.open(flow.value.appUrl);
-  }
-};
-
-const fetchCompareData = async (data?: any) => {
-  Toast.loading("生成节点对比中...", {
-    id: "compare",
-    cover: true,
-    duration: 1500,
-  });
-  try {
-    const res = await subsApi.compareSub(
-      props.type,
-      data ?? props.sub ?? props.collection,
-    );
-    if (res?.data?.status === "success") {
-      compareData.value = res.data.data;
-    } else {
-      compareData.value = null;
-    }
-  } catch (e) {
-    console.error(e);
-    compareData.value = null;
-  }
-  await refreshSubFlowsIfNeeded()
-  
-  Toast.hide("compare");
-};
-
-const openComparePanel = () => {
-  scrollTop = document.documentElement.scrollTop || document.body.scrollTop;
-  globalStore.setSavedPositions(route.path, { left: 0, top: scrollTop });
-
-  document.querySelector("html").style["overflow-y"] = "hidden";
-  document.querySelector("html").style.height = "100%";
-  document.body.style.height = "100%";
-  document.body.style["overflow-y"] = "hidden";
-  (document.querySelector("#app") as HTMLElement).style["overflow-y"] = "hidden";
-  (document.querySelector("#app") as HTMLElement).style.height = "100%";
-
-  compareTableIsVisible.value = true;
-};
-
-const compareSub = async () => {
-  await fetchCompareData();
-  openComparePanel();
-};
-
-const refreshCompare = async () => {
-  try {
-    // 重新获取最新订阅/组合订阅信息
-    const type = props.type === 'collection' ? 'collection' : 'sub';
-    const infoRes = await subsApi.getOne(type, name);
-    const latestData = (infoRes?.data?.status === 'success' ? infoRes.data.data : null) ?? (props.sub ?? props.collection);
-    await fetchCompareData(latestData);
-    // 同步更新 store，使进入编辑器时数据一致
-    subsStore.setOneData(props.type === 'collection' ? 'collections' : 'subs', name, latestData);
-  } catch (e) {
-    console.error(e);
-    compareData.value = null;
-    Toast.hide("compare");
-  }
-};
-const swipeClose = () => {
-  swipe.value.close();
-};
-const swipeController = () => {
-  if (swipeIsOpen.value) {
-    swipe.value.close();
-    swipeIsOpen.value = false;
-    if (moreAction.value) moreAction.value.style.transform = "rotate(0deg)";
-
-    document.removeEventListener('click', handleGlobalClick);
-  } else {
-    if (appearanceSetting.value.isLeftRight) {
-      swipe.value.open("right");
-      setTimeout(() => {
-        swipeIsOpen.value = true;
-        setTimeout(() => {
-          document.addEventListener('click', handleGlobalClick);
-        }, 10);
-      }, 100);
-    } else {
-      swipe.value.open("left");
-      setTimeout(() => {
-        swipeIsOpen.value = true;
-        if (moreAction.value) moreAction.value.style.transform = "rotate(180deg)";
-
-        setTimeout(() => {
-          document.addEventListener('click', handleGlobalClick);
-        }, 10);
-      }, 100);
-    }
-  }
-};
-
-const handleGlobalClick = (event) => {
-  const swipeRightEl = document.querySelector('.nut-swipe__right');
-  const swipeLeftEl = document.querySelector('.nut-swipe__left');
-
-  if ((swipeRightEl && swipeRightEl.contains(event.target)) ||
-      (swipeLeftEl && swipeLeftEl.contains(event.target))) {
-    return;
-  }
-
-  swipe.value.close();
-  swipeIsOpen.value = false;
-  if (moreAction.value) moreAction.value.style.transform = "rotate(0deg)";
-
-  document.removeEventListener('click', handleGlobalClick);
-};
-
-
-const onDeleteConfirm = async () => {
-  await subsStore.deleteSub(props.type, name);
-  // Notify.danger(t('subPage.deleteSub.succeedNotify'), { duration: 1500 });
-};
-
-const ismove = ref(false);
-
-const setIsMoveOpen = () => {
-  ismove.value = true;
-
-  setTimeout(() => {
-    swipeIsOpen.value = true;
-    if (moreAction.value) moreAction.value.style.transform = "rotate(180deg)";
-  }, 100);
-
-  setTimeoutTF();
-};
-
-const setIsMoveClose = () => {
-  ismove.value = true;
-  swipeIsOpen.value = false;
-  setTimeoutTF();
-};
-
-// 增加延迟防止打开时 触发不了
-const setTimeoutTF = () => {
-  setTimeout(() => {
-    ismove.value = false;
-  }, 200);
-};
-
-
-
-const handleContentClick = (event) => {
+const handleContentClick = (event: MouseEvent) => {
+  if (props.disabled) return;
   event.stopPropagation();
-
-  if (swipeIsOpen.value) {
-    swipe.value.close();
-    swipeIsOpen.value = false;
-    if (moreAction.value) moreAction.value.style.transform = "rotate(0deg)";
-    return;
-  }
-
-  if (!ismove.value) {
-    openPreviewPanel();
-  }
+  openPreviewPanel();
 };
 
 const openPreviewPanel = () => {
-  if (ismove.value) return;
+  const previewProps: Record<string, any> = {
+    name,
+    displayName,
+    type: hasActiveShare.value ? "share" : props.type,
+    general: t("subPage.panel.general"),
+    notify: t(
+      `subPage.copyNotify.${
+        hasActiveShare.value || shareBtnVisible.value
+          ? "succeedWithShare"
+          : "succeed"
+      }`,
+    ),
+    includeUnsupportedProxyLabel: t(
+      "subPage.panel.options.includeUnsupportedProxy",
+    ),
+    prettyYamlLabel: t("subPage.panel.options.prettyYaml"),
+    noFlowLabel: t("subPage.panel.options.noFlow"),
+    displayPreviewInWebPageLabel: t("moreSettingPage.displayPreviewInWebPage"),
+    tipsTitle: t("subPage.panel.tips.title"),
+    tipsContent: `${t("subPage.panel.tips.content")}\n${t(
+      "resourceOptions.includeUnsupportedProxy.tips.content",
+    )}`,
+    desc: t("subPage.panel.tips.desc"),
+    tipsOkText: t("subPage.panel.tips.ok"),
+    tipsCancelText: t("subPage.panel.tips.cancel"),
+  };
+  if (hasActiveShare.value) {
+    previewProps.url = activeShareUrl.value;
+  }
+
   Dialog({
     title: t("subPage.previewTitle"),
-    content: createVNode(PreviewPanel, {
-      name,
-      displayName,
-      type: props.type,
-      general: t("subPage.panel.general"),
-      notify: t(`subPage.copyNotify.${shareBtnVisible.value ? "succeedWithShare" : "succeed"}`),
-      includeUnsupportedProxyLabel: t("subPage.panel.options.includeUnsupportedProxy"),
-      prettyYamlLabel: t("subPage.panel.options.prettyYaml"),
-      noFlowLabel: t("subPage.panel.options.noFlow"),
-      displayPreviewInWebPageLabel: t("moreSettingPage.displayPreviewInWebPage"),
-      tipsTitle: t(`subPage.panel.tips.title`),
-      tipsContent: `${t("subPage.panel.tips.content")}\n${t(
-        "resourceOptions.includeUnsupportedProxy.tips.content",
-      )}`,
-      desc: t(`subPage.panel.tips.desc`),
-      tipsOkText: t(`subPage.panel.tips.ok`),
-      tipsCancelText: t(`subPage.panel.tips.cancel`),
-    }),
-    onOpened: () => swipe.value.close(),
+    content: createVNode(PreviewPanel, previewProps),
     popClass: "auto-dialog",
     // @ts-ignore
     closeOnClickOverlay: true,
@@ -948,16 +816,10 @@ const openPreviewPanel = () => {
     lockScroll: false,
   });
 };
-const shareBtnVisible = computed(() => {
-  return env.value?.feature?.share;
-});
 
-const closeExpandedMenu = () => {
-  swipe.value.close();
-  swipeIsOpen.value = false;
-  itemMenuVisible.value = false;
-  if (moreAction.value) moreAction.value.style.transform = "rotate(0deg)";
-  document.removeEventListener("click", handleGlobalClick);
+const onDeleteConfirm = async () => {
+  if (!isValidResourceName(name)) return;
+  await subsStore.deleteSub(props.type, name);
 };
 
 const onClickShareLink = async () => {
@@ -965,53 +827,13 @@ const onClickShareLink = async () => {
   const data = props.type === "sub" ? props.sub : props.collection;
   emit("share", data, type);
 };
-const onClickCopyConfig = async () => {
-  // 移除 swipeController() 调用，保持左滑状态
-  let data: Sub | Collection;
-  switch (props.type) {
-    case "sub":
-      data = JSON.parse(JSON.stringify(toRaw(props.sub)));
-      break;
-    case "collection":
-      data = JSON.parse(JSON.stringify(toRaw(props.collection)));
-      break;
-  }
-  data.name += `-copy${~~(Math.random() * 10000)}`;
-
-  Toast.loading(t("subPage.copyConfigNotify.loading"), { id: "copyConfig" });
-  await subsApi.createSub(`${props.type}s`, data);
-  await subsStore.fetchSubsData();
-  Toast.hide("copyConfig");
-  showNotify({ title: t("subPage.copyConfigNotify.succeed") });
-  closeExpandedMenu();
-};
-const onClickExport = async () => {
-  Toast.loading(t("subPage.exportConfigNotify.loading"), { id: "exportConfig" });
-  try {
-    downloadBlobResponse(
-      await subsApi.exportOne(props.type, name),
-      `sub-store_${props.type}_${name}.json`,
-    );
-    showNotify({ title: t("subPage.exportConfigNotify.succeed") });
-  } catch (e) {
-    console.error(e);
-    showNotify({
-      type: "danger",
-      title: t("subPage.exportConfigNotify.failed", {
-        e: e instanceof Error ? e.message : e,
-      }),
-    });
-  } finally {
-    Toast.hide("exportConfig");
-    closeExpandedMenu();
-  }
-};
 
 const onClickEdit = () => {
   router.push(`/edit/${props.type}s/${encodeURIComponent(name)}`);
 };
 
 const onClickDelete = () => {
+  if (!isValidResourceName(name)) return;
   openDeleteDialog({
     title: t("subPage.deleteSub.title"),
     content: t("subPage.deleteSub.desc", { displayName }),
@@ -1021,16 +843,46 @@ const onClickDelete = () => {
   });
 };
 
-const onClickCopyLink = async () => {
+const markCopied = () => {
+  isCopied.value = true;
+  if (copyResetTimer) clearTimeout(copyResetTimer);
+  copyResetTimer = setTimeout(() => {
+    isCopied.value = false;
+  }, 1500);
+};
+
+const onClickPrimaryAction = async () => {
+  if (primaryActionMode.value === "createShare") {
+    await onClickShareLink();
+    return;
+  }
+  if (primaryActionMode.value === "copyShare") {
+    try {
+      await copyText(activeShareUrl.value);
+      markCopied();
+      showNotify({ title: t("sharePage.copyShare.succeedNotify") });
+    } catch (error) {
+      Toast.fail(
+        t("subPage.copyNotify.failed", { e: error?.message ?? String(error) }),
+      );
+    }
+    return;
+  }
+
   const url = `${host.value}/download/${
     props.type === "collection" ? "collection/" : ""
   }${encodeURIComponent(name)}`;
 
   try {
     await copyText(url);
-    showNotify({ title: t(`subPage.copyNotify.${shareBtnVisible.value ? "succeedWithShare" : "succeed"}`) });
+    markCopied();
+    showNotify({
+      title: t("subPage.copyNotify.succeed"),
+    });
   } catch (error) {
-    Toast.fail(t("subPage.copyNotify.failed", { e: error?.message ?? String(error) }));
+    Toast.fail(
+      t("subPage.copyNotify.failed", { e: error?.message ?? String(error) }),
+    );
   }
 };
 
@@ -1042,17 +894,29 @@ const onClickRefresh = async () => {
     id: "refresh",
   });
   try {
-    const status = hasAvailability.value ? await subsStore.checkAvailability(name) : undefined;
+    const status = hasAvailability.value
+      ? await subsStore.checkAvailability(name)
+      : undefined;
     if (status?.active !== false) {
       const downloaded = await subsApi.downloadOne(name, { noCache: true });
-      if (downloaded.status >= 400 || downloaded.data?.status === 'failed') throw new Error('Download failed');
+      if (downloaded.status >= 400 || downloaded.data?.status === "failed") {
+        throw new Error("Download failed");
+      }
     }
     await refreshSubFlowsIfNeeded();
     if (hasAvailability.value) await subsStore.fetchStatuses();
-    const unknown = status?.sources.some(source => ['error', 'missing'].includes(source.checkState));
-    showNotify({ title: unknown ? t('availability.unavailable') : status?.active === false ? t(`availability.${status.reason}`) : t("globalNotify.refresh.succeed") });
+    const unknown = status?.sources.some((source) =>
+      ["error", "missing"].includes(source.checkState),
+    );
+    showNotify({
+      title: unknown
+        ? t("availability.unavailable")
+        : status?.active === false
+          ? t(`availability.${status.reason}`)
+          : t("globalNotify.refresh.succeed"),
+    });
   } catch {
-    showNotify({ type: 'danger', title: t('availability.checkFailed') });
+    showNotify({ type: "danger", title: t("availability.checkFailed") });
   } finally {
     availabilityBusy.value = false;
     Toast.hide("refresh");
@@ -1060,321 +924,20 @@ const onClickRefresh = async () => {
 };
 
 const refreshSubFlowsIfNeeded = async () => {
-  if (!props.sub) return
+  if (!props.sub) return;
   try {
-    await subsStore.fetchFlows([props.sub])
+    await subsStore.fetchFlows([props.sub]);
   } catch (e) {
-    console.error(e)
+    console.error(e);
   }
-}
+};
 </script>
 
 <style lang="scss" scoped>
-.sub-item-availability {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 2px;
-  min-width: 0;
-  .availability-label { font-size: 12px; color: var(--primary-color); line-height: 1.5; }
-  .availability-label.paused, .availability-count { color: var(--comment-text-color); }
-}
-.collection-flow-detail { overflow-wrap: anywhere; }
-.sub-item-swipe {
-  position: relative;
-  display: block;
-  min-width: 0;
-}
+@import "@/assets/styles/modern-card.scss";
 
-
-
-.sub-item-customer-icon {
-  :deep(img) {
-    & {
-      opacity: 0.8;
-      filter: brightness(var(--img-brightness));
-    }
-  }
-}
-
-.sub-item-wrapper {
-  line-height: 1.4;
-  margin-left: auto;
-  margin-right: auto;
-  border-radius: var(--item-card-radios);
-  display: flex;
-  min-width: 0;
-  background: var(--card-color);
-  cursor: pointer;
-  position: relative;
-  overflow: hidden;
-  :deep(.nut-avatar) {
-    flex-shrink: 0;
-    width: 56px;
-    height: 56px;
-    margin-right: 15px;
-    border-radius: 12px;
-
-    img {
-      object-fit: var(--icon-fit, cover);
-      border-radius: 10px;
-    }
-  }
-
-  > .sub-item-content {
-    z-index: 1;
-    flex: 1;
-    min-width: 0;
-    line-height: 1.6;
-    display: flex;
-    flex-direction: column;
-
-    .sub-item-title-wrapper {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 2px;
-
-      .sub-item-title {
-        flex: 1 1 auto;
-        min-width: 0;
-        display: flex;
-        align-items: center;
-        gap: 3px;
-        white-space: nowrap;
-        overflow: hidden;
-        font-size: 16px;
-        color: var(--primary-text-color);
-        vertical-align: middle;
-      }
-      .sub-item-name {
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-      .app-url {
-        font-size: 14px !important;
-        margin: 0 2px;
-      }
-      .tag {
-        display: inline-flex;
-        flex: 0 0 auto;
-        margin: 0 1px;
-
-        :deep(.nut-tag) {
-          padding: 2px 3px;
-          font-size: 11px;
-          line-height: 1.2;
-        }
-      }
-      .sub-item-menu {
-        position: relative;
-        top: 0;
-        // background: var(--card-color);
-        padding: 4px 0;
-        border-radius: var(--item-card-radios);
-        display: flex;
-        align-items: center;
-        flex-shrink: 0;
-        &.simple-mode {
-          position: relative;
-          top: 8px;
-        }
-      }
-      .compare-sub-link,
-      .public-link-action,
-      .copy-sub-link,
-      .refresh-sub-flow {
-        background-color: transparent;
-        border: none;
-        padding: 11px 6px;
-        margin: -11px 0;
-        cursor: pointer;
-        display: inline-flex;
-        justify-content: center;
-        align-items: center;
-        svg {
-          width: 16px;
-          height: 16px;
-          color: var(--comment-text-color);
-        }
-      }
-
-      button {
-        white-space: nowrap;
-      }
-
-      div {
-        display: flex;
-        align-items: center;
-      }
-    }
-
-    .sub-item-detail {
-      display: -webkit-box;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 3;
-      line-clamp: 3;
-      word-wrap: break-word;
-      word-break: break-all;
-      overflow: hidden;
-      margin-top: 4px;
-      font-size: 12px;
-      color: var(--comment-text-color);
-
-      span {
-        display: block;
-        line-height: 1.8;
-      }
-    }
-    .sub-item-remark {
-      display: -webkit-box;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
-      line-clamp: 2;
-      word-wrap: break-word;
-      word-break: break-all;
-      overflow: hidden;
-      margin-top: 4px;
-      font-size: 12px;
-      color: var(--comment-text-color);
-
-      span {
-        display: block;
-        line-height: 1.5;
-      }
-    }
-
-    .sub-item-detail-isSimple {
-      display: -webkit-box;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 1;
-      line-clamp: 1;
-      word-wrap: break-word;
-      word-break: break-all;
-      overflow: hidden;
-      font-size: 12px;
-      margin-top: 2px;
-      max-width: 80%;
-      color: var(--comment-text-color);
-      span {
-        display: block;
-        line-height: 1.5;
-      }
-    }
-  }
-  .progress {
-    opacity: 0.5;
-    z-index: 0;
-    border-radius: var(--item-card-radios);
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 0%;
-    height: 100%;
-    background: var(--primary-color);
-  }
-}
-
-.sub-item-swipe.is-dual-column {
-  .sub-item-wrapper {
-    :deep(.nut-avatar) {
-      margin-right: 12px;
-    }
-
-    > .sub-item-content {
-      .sub-item-title-wrapper {
-        align-items: flex-start;
-        gap: 6px;
-      }
-
-      .sub-item-title {
-        font-size: 15px;
-      }
-
-      .sub-item-detail {
-        -webkit-line-clamp: 1;
-        line-clamp: 1;
-      }
-
-      .sub-item-remark {
-        -webkit-line-clamp: 1;
-        line-clamp: 1;
-      }
-
-      .dual-non-simple-second-line {
-        min-height: 18px;
-      }
-
-      .sub-item-detail-isSimple {
-        max-width: 100%;
-      }
-    }
-  }
-}
-
-.sub-item-swipe {
-  -webkit-user-select: none;
-  user-select: none;
-  :deep(.nut-swipe__left) {
-    .sub-item-swipe-btn-wrapper {
-      padding-left: 24px;
-    }
-  }
-
-  :deep(.nut-swipe__right),
-  :deep(.nut-swipe__left) {
-    display: flex;
-    justify-content: space-around;
-    align-items: center;
-    z-index: 10;
-
-    .sub-item-swipe-btn-wrapper {
-      padding-left: 14px;
-
-      &:last-child {
-        padding-right: 14px;
-      }
-
-      .sub-item-swipe-btn {
-        border-radius: 50%;
-        height: 46px;
-        width: 44px;
-      }
-    }
-  }
-}
-
-.desc-about {
-  display: block;
-  padding: 100px 30px 350px;
-  color: var(--comment-text-color);
-  font-size: 12px;
-  line-height: 20px;
-  margin-top: 8px;
-  margin-bottom: 20px;
-  text-align: left;
-}
-
-.desc-about span {
-  display: inline-block;
-  padding: 6px 0 0 0;
-}
-
-.desc-title a,
-.desc-about a {
-  color: var(--primary-color);
-}
-
-.subs-list-wrapper {
-  margin-bottom: 36px;
-  position: relative;
-}
-
-.sub-img-wrappers {
-  display: flex;
-  align-items: center;
+.collection-flow-detail {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }
 </style>

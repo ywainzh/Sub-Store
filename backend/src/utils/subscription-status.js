@@ -36,6 +36,15 @@ export function isRemoteSubscription(sub) {
     return sub.source !== 'local' || MERGE_MODES.includes(sub.mergeSources);
 }
 
+export function isValidSubscriptionRecord(sub) {
+    return (
+        sub &&
+        typeof sub === 'object' &&
+        typeof sub.name === 'string' &&
+        sub.name.trim().length > 0
+    );
+}
+
 export function normalizeAvailabilityConfig(item, collection = false) {
     for (const key of collection ? ['enabled'] : ['enabled', 'autoManage']) {
         if (item[key] != null && typeof item[key] !== 'boolean') {
@@ -165,7 +174,9 @@ function readStore() {
 function savedSubscription(name) {
     const subs = $.read(SUBS_KEY);
     return Array.isArray(subs)
-        ? subs.find((sub) => sub.name === name)
+        ? subs.find(
+              (sub) => isValidSubscriptionRecord(sub) && sub.name === name,
+          )
         : undefined;
 }
 
@@ -261,7 +272,11 @@ export function collectionSubscriptions(collection) {
         }
     }
     return names
-        .map((name) => all.find((sub) => sub.name === name))
+        .map((name) =>
+            all.find(
+                (sub) => isValidSubscriptionRecord(sub) && sub.name === name,
+            ),
+        )
         .filter(Boolean);
 }
 
@@ -288,8 +303,11 @@ export function getCollectionStatus(collection) {
 }
 
 export function getAllSubscriptionStatuses() {
+    const allSubs = $.read(SUBS_KEY);
     return {
-        subscriptions: ($.read(SUBS_KEY) || []).map(getSubscriptionStatus),
+        subscriptions: (Array.isArray(allSubs) ? allSubs : [])
+            .filter(isValidSubscriptionRecord)
+            .map(getSubscriptionStatus),
         collections: ($.read(COLLECTIONS_KEY) || []).map(getCollectionStatus),
     };
 }
@@ -451,7 +469,9 @@ export function reconcileSubscriptionStatuses(oldSub, newSub) {
     }
     const subs = $.read(SUBS_KEY) || [];
     const valid = new Map(
-        subs.map((sub) => [hex_md5(sub.name), fingerprint(sub)]),
+        subs
+            .filter(isValidSubscriptionRecord)
+            .map((sub) => [hex_md5(sub.name), fingerprint(sub)]),
     );
     for (const key of Object.keys(store))
         if (valid.get(key) !== store[key]?.fingerprint) delete store[key];
@@ -532,6 +552,7 @@ export async function prepareCollection(collection) {
 export async function checkAllSubscriptions() {
     const subs = ($.read(SUBS_KEY) || []).filter(
         (sub) =>
+            isValidSubscriptionRecord(sub) &&
             sub.enabled !== false &&
             sub.autoManage !== false &&
             isRemoteSubscription(sub),

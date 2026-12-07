@@ -7,6 +7,7 @@ import {
     normalizeXhttpIntegerValue,
     normalizeXhttpNonNegativeRange,
     normalizeXhttpPositiveRange,
+    normalizeXhttpReceiveWindow,
     normalizeXhttpStrictPositiveRangeValue,
 } from '../xhttp-utils';
 import {
@@ -268,6 +269,14 @@ function applyStructuredXhttpExtraFields(
         if (scMinPostsIntervalMs != null) {
             target.scMinPostsIntervalMs = scMinPostsIntervalMs;
         }
+    }
+
+    // Preserve the Mihomo option across Sub-Store URI round-trips.
+    const receiveWindow = normalizeXhttpReceiveWindow(
+        xhttpOpts['max-receive-buffer-per-stream'],
+    );
+    if (receiveWindow != null) {
+        target.maxReceiveBufferPerStream = receiveWindow;
     }
 
     const xmux = mapReuseSettingsToXmux(xhttpOpts['reuse-settings']);
@@ -893,6 +902,7 @@ export default function URI_Producer() {
                 if (proxy.tfo) {
                     query += '&tfo=1';
                 }
+                query += `&udp=${proxy.udp ? 1 : 0}`;
                 let ssTransport = '';
                 if (proxy.network) {
                     let ssType = proxy.network;
@@ -979,7 +989,10 @@ export default function URI_Producer() {
                 let ssSpx = '';
                 let ssSecurity = proxy.tls ? '&security=tls' : '';
                 let ssMode = '';
-                let ssExtra = '';
+                const ssExtra =
+                    proxy._extra && (ssIsReality || proxy.network === 'xhttp')
+                        ? `&extra=${encodeURIComponent(proxy._extra)}`
+                        : '';
                 if (ssIsReality) {
                     ssSecurity = `&security=reality`;
                     const publicKey = proxy['reality-opts']?.['public-key'];
@@ -993,9 +1006,6 @@ export default function URI_Producer() {
                     const spiderX = proxy['reality-opts']?.['_spider-x'];
                     if (spiderX) {
                         ssSpx = `&spx=${encodeURIComponent(spiderX)}`;
-                    }
-                    if (proxy._extra) {
-                        ssExtra = `&extra=${encodeURIComponent(proxy._extra)}`;
                     }
                     if (proxy._mode) {
                         ssMode = `&mode=${encodeURIComponent(proxy._mode)}`;
@@ -1138,8 +1148,12 @@ export default function URI_Producer() {
                             result.path = vmessTransportPath;
                         }
                         if (vmessTransportHost) {
+                            // h2 takes a comma-separated host list, which the
+                            // VMess URI parser splits into h2-opts.host
                             result.host = Array.isArray(vmessTransportHost)
-                                ? vmessTransportHost[0]
+                                ? proxy.network === 'h2'
+                                    ? vmessTransportHost.join(',')
+                                    : vmessTransportHost[0]
                                 : vmessTransportHost;
                         }
                     }
@@ -1274,9 +1288,11 @@ export default function URI_Producer() {
                         trojanMode = `&mode=${encodeURIComponent(proxy._mode)}`;
                     }
                 }
-                result = `trojan://${proxy.password}@${proxy.server}:${
-                    proxy.port
-                }?sni=${encodeURIComponent(proxy.sni || proxy.server)}${
+                result = `trojan://${encodeURIComponent(proxy.password)}@${
+                    proxy.server
+                }:${proxy.port}?sni=${encodeURIComponent(
+                    proxy.sni || proxy.server,
+                )}${
                     proxy['skip-cert-verify'] ? '&allowInsecure=1' : ''
                 }${trojanTransport}${trojanAlpn}${trojanFp}${trojanPcs}${trojanVcn}${trojanSecurity}${trojanSid}${trojanPbk}${trojanSpx}${trojanMode}${trojanExtra}#${encodeURIComponent(
                     proxy.name,
@@ -1465,7 +1481,8 @@ export default function URI_Producer() {
             case 'anytls':
                 result = vless({
                     ...proxy,
-                    uuid: proxy.password,
+                    // vless() writes the uuid as is; a password may contain @, :, # etc.
+                    uuid: encodeURIComponent(proxy.password),
                     network: proxy.network || 'tcp',
                 }).replace('vless', 'anytls');
                 // 偷个懒
@@ -1555,6 +1572,33 @@ export default function URI_Producer() {
                 //     proxy.name,
                 // )}`;
                 break;
+            case 'mieru': {
+                const port = proxy['port-range'] || proxy.port;
+                const username = encodeURIComponent(proxy.username ?? '');
+                const password = encodeURIComponent(proxy.password ?? '');
+                if (!proxy.server || !port || !username || !password) {
+                    throw new Error(
+                        'Mieru URI requires a server, port and credentials',
+                    );
+                }
+                const params = [
+                    `port=${encodeURIComponent(port)}`,
+                    `protocol=${encodeURIComponent(proxy.transport || 'TCP')}`,
+                    `profile=${encodeURIComponent(proxy.name || proxy.server)}`,
+                ];
+                for (const key of [
+                    'multiplexing',
+                    'handshake-mode',
+                    'traffic-pattern',
+                ]) {
+                    if (proxy[key])
+                        params.push(`${key}=${encodeURIComponent(proxy[key])}`);
+                }
+                result = `mierus://${username}:${password}@${
+                    proxy.server
+                }?${params.join('&')}`;
+                break;
+            }
             case 'wireguard':
                 let wireguardParams = [];
 

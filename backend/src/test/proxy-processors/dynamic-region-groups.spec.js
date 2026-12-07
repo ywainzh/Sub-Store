@@ -150,6 +150,28 @@ describe('Clash-Full dynamic region script', function () {
         expect(group(output, '自动-全部节点')).to.deep.equal(group(input, '自动-全部节点'));
     });
 
+    it('uses the automatic test URL for regional manual tests without a duplicate timer', function () {
+        const input = fixture();
+        Object.assign(group(input, '自动-全部节点'), {
+            url: 'https://probe.example.com/generate_204',
+            interval: 180,
+            tolerance: 0,
+            lazy: false,
+            'expected-status': '204',
+        });
+        const output = main(input);
+        for (const name of ['US美国', 'JP日本', 'SG新加坡']) {
+            const automatic = group(output, `自动-${name}`);
+            const manual = group(output, name);
+            expect(manual.url).to.equal(automatic.url);
+            expect(manual.interval).to.equal(0);
+            expect(automatic).to.include({
+                interval: 180, tolerance: 0, lazy: false, 'expected-status': '204',
+            });
+            expect(manual.proxies[0]).to.equal(automatic.name);
+        }
+    });
+
     it('does not modify proxies, names, DNS, rules, or unrelated groups', function () {
         const input = fixture();
         const before = JSON.parse(JSON.stringify(input));

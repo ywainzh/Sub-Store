@@ -1,7 +1,11 @@
-# Sub-Store 订阅导入技术手册（给 Agent / 运维用）
+# Sub-Store 订阅操作手册（单条 / 多条）
 
-> 目标：任何 agent/脚本可以通过本仓库对**线上已部署的 Sub-Store**（甲骨文 VPS）安全、正确地
-> **新增 / 修改 / 删除订阅**，不依赖浏览器和前端界面。
+> 默认任务边界：**创建成功 → 检测正常 → 汇报结果并结束**。单条、多条和组合订阅均如此。
+> 不自动创建分享 token、生成分享链接、新建完整配置文件或导入客户端；这些操作只在任务明确要求时执行。
+
+“单条”指一个订阅记录，一条机场订阅可以包含多个节点；“多条”指批量导入多个订阅记录。
+只有明确要求合并时才创建或更新组合订阅。完整 Clash 配置 `file` 的单个 / 批量操作，
+另见 [配置文件手册](CLASH-ROUTING.md)，同样在创建、检测完成后结束。
 
 ## 0. 前置信息
 
@@ -27,16 +31,23 @@
 | --- | --- | --- |
 | GET | `/api/subs` | 列出全部订阅 |
 | GET | `/api/subs/status` | 本地读取单条及组合的实际启用状态，不访问供应商 |
-| POST | `/api/subs` | 创建订阅（body=订阅对象） |
+| POST | `/api/subs` | 新建单条订阅（body=一个订阅对象）；多条逐个调用 |
 | GET | `/api/sub/:name` | 读取单条订阅 |
 | PATCH | `/api/sub/:name` | 更新订阅，可传 `enabled`、`autoManage` 等部分字段 |
 | POST | `/api/sub/:name/check` | 立即检查已保存来源，绕过旧流量缓存，返回状态及套餐信息 |
-| PATCH | `/api/collection/:name` | 更新组合，`enabled` 控制整体启停 |
+| GET | `/api/collections` | 列出组合，仅在任务涉及组合时使用 |
+| POST | `/api/collections` | 新建一个组合订阅，仅在明确要求合并时使用 |
+| GET | `/api/collection/:name` | 回读组合及其成员 |
+| PATCH | `/api/collection/:name` | 更新已有组合，保留未要求修改的成员和字段 |
 | DELETE | `/api/sub/:name` | 删除订阅 |
 | POST | `/api/preview/sub` | 预览/解析订阅内容（上报节点，不写库） |
+| POST | `/api/preview/collection` | 预览组合结果（body=回读的组合对象） |
 | GET | `/download/:name/:target` | 导出某订阅为指定平台（如 `mihomo`） |
 
 > `:name` 需 **URL 编码**（中文名、空格、`/` 都要 encode）。
+
+普通新建任务不使用 `PUT /api/subs` 或 `PUT /api/collections`；它们会全量替换列表。
+创建前先检查同名记录。请求超时或结果不明时先回读核对，不要直接重复 POST 或擅自加后缀重建。
 
 ### 启停与自动检测（v0.1.2 起）
 
@@ -70,7 +81,17 @@ Clash／小火箭在下次更新订阅时同步节点变化。旧版 **v0.1.1 �
 
 ---
 
-## 3. 导入一个「本地单节点」订阅（eg. VLESS+REALITY）
+## 3. 新建单条订阅
+
+1. 确定名称、来源和本次要验证的节点。先 `GET /api/subs` 检查是否已有同名订阅。
+   已存在则按任务要求复用或 `PATCH /api/sub/:name`，不要覆盖与本次无关的配置。
+2. 本地节点使用 `source: "local"` 和 `content`；远程机场使用 `source: "url"` 和 `url`。
+   启用字段是布尔值 `enabled`，不是 `enable`。
+3. `POST /api/subs` 提交一个对象，确认创建成功，再 `GET /api/sub/:name` 回读保存结果。
+4. 按第 5 节检查来源状态、节点解析和任务要求的连通性；失败则修正本次记录并复测，或如实报告失败。
+5. **创建成功且检测正常后结束。** 汇报订阅名、节点数量、实际完成的检测；不执行分享步骤。
+
+### 3.1 本地单节点示例（VLESS+REALITY）
 
 ```bash
 ssh oracle_vm 'python3 - <<PY
@@ -80,11 +101,14 @@ vl = "vless://UUID@服务器:端口?encryption=none&security=reality&sni=www.exa
 body = {"name": name, "source": "local", "content": vl, "enabled": True, "ignoreFailedRemoteSub": False}
 req = urllib.request.Request("http://127.0.0.1:3000/api/subs",
       data=json.dumps(body).encode(), headers={"Content-Type":"application/json", "Authorization": "Bearer " + os.environ["SUB_STORE_API_TOKEN"]})
-print(urllib.request.urlopen(req, timeout=12).read().decode())
+result = json.loads(urllib.request.urlopen(req, timeout=12).read())
+if result.get("status") != "success":
+    raise RuntimeError("Subscription creation failed")
+print(json.dumps({"name": name, "created": True}, ensure_ascii=False))
 PY'
 ```
 
-### Hysteria2 单节点（同上结构，`content` 用 hy2 URI）
+Hysteria2 单节点使用同样结构，`content` 改为 hy2 URI：
 ```
 hysteria2://密码%2B编码@服务器:8443?sni=服务器域名&alpn=h3#节点名
 ```
@@ -92,64 +116,117 @@ hysteria2://密码%2B编码@服务器:8443?sni=服务器域名&alpn=h3#节点名
 
 ---
 
-## 3. 使用一个「远程 URL 订阅」（例. GLaDOS / 订阅）
+### 3.2 远程 URL 订阅示例
 
-```bash
-# 服务器上执行
-curl -sS -X POST http://127.0.0.1:3000/api/subs \
-  -H "Authorization: Bearer $SUB_STORE_API_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"name":"glados","source":"url","url":"https://update.glados-config.com/.../glados.yaml","enable":true}'
+向 `POST /api/subs` 发送以下结构，实际名称和 URL 使用任务提供的值，认证方式见第 0 节：
+
+```json
+{
+  "name": "机场订阅示例",
+  "source": "url",
+  "url": "https://subscription.example.com/replace-with-authorized-source",
+  "enabled": true,
+  "autoManage": true
+}
 ```
 
 ---
 
-## 4. 验证解析是否正确（必做！）
+## 4. 新建多条订阅
 
-创建后**务必预览**，确认能解析出预期节点，避免静默引入错误：
+### 4.1 批量导入多个独立订阅
+
+1. 列出本次名称与来源，检查批次内重名及与已有订阅重名的情况。
+2. 对每条记录分别执行第 3 节的创建、回读与检测。`POST /api/subs` 每次只接收一个对象，
+   不把数组当作单条请求，也不使用全量替换接口来追加订阅。
+3. 逐条记录创建和检测结果。一条失败只处理该条；保留已经成功的记录，不删除后重建整批。
+   检测失败或尚未完成的项目不能记为“正常”。
+4. **全部记录创建成功、逐条检测正常后结束。** 汇报每条名称、节点数量和检测结果。
+   不自动合并组合、不新建完整配置文件，也不逐条或统一生成分享链接。
+
+### 4.2 明确要求合并时：建立或更新组合订阅
+
+仅当任务明确要求“合并”“创建组合”或“加入某个组合”时执行；成员订阅先按上面的流程检测。
+
+1. 用 `GET /api/collections` 检查目标组合。新组合使用 `POST /api/collections`，例如：
+
+   ```json
+   {
+     "name": "组合示例",
+     "subscriptions": ["订阅 A", "订阅 B"],
+     "enabled": true
+   }
+   ```
+
+2. 加入已有组合时，先 `GET /api/collection/:name`，按要求合并并去重成员列表，
+   再 `PATCH /api/collection/:name`。保留原成员顺序、其它成员及未要求修改的字段。
+3. 回读组合，将保存的对象交给 `POST /api/preview/collection`，检查输出节点与启用成员一致，
+   处理器没有误删节点，停用来源没有混入；同时核对 `/api/subs/status` 中的组合状态。
+4. **组合保存成功、检测正常后结束。** 组合也不自动创建分享 token、完整配置文件或客户端订阅。
+
+---
+
+## 5. 创建后的检测（单条、多条共用）
+
+先回读保存对象，再预览，确认保存结果能解析出预期节点。不要只检查 HTTP 200：
+部分解析错误会返回空列表，必须检查 `status`、`data.processed` 的数量与关键协议字段。
 
 ```python
-body = {"name": "订阅名", "source": "url"/"local",
-        "content"/"url": "...", "enable": True}
-# 服务器上
-urllib.request.urlopen(urllib.request.Request(
-   "http://127.0.0.1:3000/api/preview/sub",
-   data=json.dumps(body).encode(), headers={"Content-Type":"application/json", "Authorization": "Bearer " + os.environ["SUB_STORE_API_TOKEN"]}), timeout=30)
-# → data.processed 列表，检查 len>0 和 type
+import json, os, urllib.request, urllib.parse
+
+name = "订阅名"
+base = os.environ.get("SUB_STORE_BASE_URL", "http://127.0.0.1:3000")
+headers = {
+    "Content-Type": "application/json",
+    "Authorization": "Bearer " + os.environ["SUB_STORE_API_TOKEN"],
+}
+encoded_name = urllib.parse.quote(name, safe="")
+saved = json.loads(urllib.request.urlopen(urllib.request.Request(
+    base + "/api/sub/" + encoded_name, headers=headers), timeout=30).read())
+if saved.get("status") != "success":
+    raise RuntimeError("Subscription read-back failed")
+preview = json.loads(urllib.request.urlopen(urllib.request.Request(
+    base + "/api/preview/sub", data=json.dumps(saved["data"]).encode(),
+    headers=headers), timeout=30).read())
+nodes = preview.get("data", {}).get("processed")
+if preview.get("status") != "success" or not isinstance(nodes, list) or not nodes:
+    raise RuntimeError("Subscription parsing failed or returned no nodes")
+print(json.dumps({"name": name, "parsed_nodes": len(nodes)}, ensure_ascii=False))
 ```
 
-导出目标配置（确认参数不丢失，尤其 REALITY 的 `reality-opts`）：
-```bash
-curl -sS -H "Authorization: Bearer $SUB_STORE_API_TOKEN" "http://127.0.0.1:3000/download/<urlencode名>/mihomo"
-```
+- **来源状态**：远程来源可用 `POST /api/sub/:name/check` 立即检查，再核对 `/api/subs/status`。
+  本地节点不要求机场流量信息。没有套餐信息不等于节点不可用，也不要为通过检测强行启用已停用来源。
+- **参数检查**：比较节点数量、类型及必要连接参数；检查 REALITY、Hy2 等字段是否保留。
+  需要验证目标格式时，用带管理认证的 `GET /download/:name/mihomo`，不需要分享链接。
+- **连通性检查**：`/check` 是来源状态与套餐检测，预览是解析检测，都不是节点测速。
+  任务需要证明节点能连接时，用已有测试工具或隔离的 Mihomo 完成实际请求；`mihomo -t` 仅校验配置格式。
+  未实测、超时或失败要分别注明，不能把“已创建 / 可解析”写成“节点已连通”。
+- **输出**：只记录状态、名称、节点数量及脱敏错误，不打印完整响应、订阅凭据、节点密码或 token。
+
+检测完成即结束，不为了检测创建临时分享、刷新生产客户端或改动无关订阅。
 
 ---
 
-## 5. 从公网（本地 / 笔记本 / 其他 agent）倒转
+## 6. 从公网或本机调用
 
-先学会跳过本机代理（Clash 会劫持 `127.0.0.1:7897`）：
-```bash
-unset http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY
-```
+公网请求使用 `https://sub-store.0222999.xyz/api/...`，服务器本机使用 `http://127.0.0.1:3000/api/...`，
+两者都需要管理认证。不要修改全局代理设置来执行导入；需要直连时只为本次请求指定代理策略。
 
-远程排版：也可直接对公网 `https://sub-Store.0222999.xyz/api/...` 发请求（但要留意 CORS / 走反代）。
+上面的 Python 示例可通过 `SUB_STORE_BASE_URL` 选择入口。SSH 不会自动转发本机环境变量。
 
 ---
 
-## 6. 重要事项与踩坑记录
+## 7. 重要事项与后续操作边界
 
 - **UUID 必须和服务器 xray 完全一致**：导入 VLESS 节点时，客户端靠 UUID 匹配用户。
   错一位就 → 连接超时（误认为节点坏）。
-  核对方法：`ssh oracle_vm && cat /usr/local/etc/xray/config.json` 看 `clients[0].id`。
+  在获授权的服务器配置中核对 `clients[0].id`，只输出是否一致，不打印完整私有配置。
 - **REALITY 必须用 mihomo/ClashMeta 目标**，普通 Clash(Premium) 不支持 → 连 REJECT/超时。
-- **`port: 2096`** 是甲骨文 xray 服务器 GoNode move 后的真实端口（原来 443 现在是 Nginx/SubStore）。
+- 连接地址、端口与凭据以当前服务器和任务提供的信息为准，不沿用历史示例值。
 - 本地单节点放 `content`，远程订阅放 `url`；两者勿混。
-- 改订阅用 PATCH（`{ "content": "...", "name": ... }`），别重复 POST（会 Duplicate key）。
-
----
-
-## 7. 一键部署工具（便于 Agent 复用）
-
-下面封了一个自包含 Python 脚本的「导入/验证」片段，接收 `type`(`local`/`url`)+名称+内容(链接或url)，完成创建并打印解析结果：
-
-（如需要，可抽出为 `scripts/import_sub.py` 供其他 agent 调用。）
+- 改订阅用 PATCH，只提交本次要改的字段；名称保持不变时沿用原分享 token。
+- 新增来源不自动加入「大海的海」或其它已有组合；任务明确要求加入时才按第 4.2 节操作。
+- 分享是独立需求。只有明确要求分享时，才查询并优先复用适用的已有 token；
+  不因为单条、多条、组合订阅创建或检测成功就调用 `POST /api/token`。
+- 用户明确要求维护完整分流配置或同步客户端时，分别参阅 [配置文件手册](CLASH-ROUTING.md)
+  和 [现有配置刷新手册](SHARE-REFRESH.md)。这些不是普通新建订阅任务的默认后续步骤。

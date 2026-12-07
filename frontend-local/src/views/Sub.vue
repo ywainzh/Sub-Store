@@ -684,30 +684,41 @@ const importTips = () => {
   }
 
   .add-sub-panel-list {
-    padding: 16px 0;
-    font-size: 16px;
-    font-weight: bold;
+    padding: 12px 4px;
+    font-size: 15px;
+    font-weight: 600;
     display: flex;
+    gap: 12px;
     width: 100%;
-    color: var(--second-text-color);
+    color: var(--primary-text-color);
 
     > li {
-      width: 50%;
+      flex: 1;
       display: flex;
       justify-content: center;
 
       .router-link {
         width: 100%;
+        padding: 18px 12px;
+        border-radius: 14px;
+        background: var(--surface-subtle);
+        border: 1px solid var(--card-border-color);
         display: flex;
         flex-direction: column;
         align-items: center;
-        justify-content: space-between;
+        justify-content: center;
+        transition: border-color 0.16s ease, background-color 0.16s ease;
+
+        &:hover {
+          border-color: var(--card-border-hover);
+          background: var(--primary-soft-bg);
+        }
 
         > svg {
-          width: 44px;
-          height: 44px;
+          width: 36px;
+          height: 36px;
           color: var(--primary-color);
-          margin-bottom: 12px;
+          margin-bottom: 10px;
         }
       }
     }
@@ -717,30 +728,26 @@ const importTips = () => {
 .list-title {
   -webkit-user-select: none;
   user-select: none;
-  display: flex;
+  display: inline-flex;
   justify-content: flex-start;
   align-items: center;
   cursor: pointer;
-  padding-left: 8px;
-  font-weight: bold;
-  //padding-left: var(--safe-area-side);
+  padding: 6px 4px 2px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--second-text-color);
   .list-title-text {
     margin-right: 6px;
   }
   :deep(.nut-icon) {
-    // transform: rotate(270deg);
-    font-size: 12px;
-    height: 12px;
-    opacity: .6;
-    margin-top: 3px;
+    font-size: 11px;
+    height: 11px;
+    opacity: 0.65;
   }
 }
 
 .title-wrappers {
-  // margin-top: var(--safe-area-side);
-  // backdrop-filter: blur(var(--sticky-title-blur));
-  // -webkit-backdrop-filter: blur(var(--sticky-title-blur));
-  margin-top: 0;
+  margin-top: 6px;
   padding-top: 0;
   color: var(--comment-text-color);
 }
@@ -785,48 +792,77 @@ const importTips = () => {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
-    align-items: start;
+    align-items: stretch;
     padding-top: 12px;
 
     > .draggable-item {
       min-width: 0;
       margin: 0;
+      display: flex;
+      flex-direction: column;
       border-radius: var(--item-card-radios);
       overflow: hidden;
+
+      > * {
+        flex: 1;
+        width: 100%;
+      }
     }
   }
   .radio-wrapper {
     box-sizing: border-box;
     width: 100%;
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    gap: 6px;
     position: fixed;
-    padding: 10px;
+    padding: 8px 12px;
     top: v-bind(tagNavBarHeight);
     z-index: 10;
     backdrop-filter: blur(var(--nav-bar-blur));
     -webkit-backdrop-filter: blur(var(--nav-bar-blur));
     background: var(--nav-bar-color);
-    pointer-events: none;
+    border-bottom: 1px solid var(--card-border-color);
+    pointer-events: auto;
     @include centered-fixed-container;
-      @media screen and (min-width: 768px) {
-        border-radius: var(--item-card-radios);
-        overflow: hidden;
-      }
+    &::-webkit-scrollbar {
+      display: none;
+    }
+    @media screen and (min-width: 768px) {
+      flex-wrap: wrap;
+      overflow: hidden;
+      pointer-events: none;
+      top: calc(v-bind(tagNavBarHeight) + 16px);
+      border: 1px solid var(--card-border-color);
+      border-radius: 14px;
+      box-shadow: var(--nav-shadow);
+    }
     .tag {
-      font-size: 12px;
+      flex-shrink: 0;
+      font-size: 12.5px;
+      font-weight: 500;
       color: var(--second-text-color);
-      margin: 0px 5px;
-      padding: 7.5px 2.5px 4px;
+      margin: 0;
+      padding: 5px 12px;
+      border-radius: 999px;
       cursor: pointer;
       pointer-events: auto;
       -webkit-user-select: none;
       user-select: none;
-      border-bottom: 1px solid transparent;
+      transition: background-color 0.16s ease, color 0.16s ease;
+
+      &:hover:not(.current) {
+        background: var(--surface-subtle);
+        color: var(--primary-text-color);
+      }
     }
     .current {
-      border-bottom: 1px solid var(--primary-color);
+      background: var(--primary-soft-bg);
       color: var(--primary-color);
+      font-weight: 600;
     }
   }
   .subs-list-content {

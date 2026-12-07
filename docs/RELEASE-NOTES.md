@@ -1,9 +1,14 @@
-补齐两项上游协议兼容能力，保留本项目现有功能。
+重构前端卡片与主题界面、精简操作按钮并打通智能分享，同时同步上游 `v2.44.41` 核心协议解析与性能优化。
 
-- VLESS / VMess AEAD 分享链接支持 finalmask：导入、修改和导出时保留 fm 参数，并正确处理特殊字符和 JSON 对象。
-- Loon 支持 chrome147 TLS profile，保留来源明确指定的 profile，并在转换为 Mihomo 时使用兼容的 chrome 指纹。
-- 后端基础版本更新至 2.39.8，前端基础版本保持 2.32.2。
-- 移除不再使用的 README 星标图和 Star History 定时任务。
+- 前端体验与卡片按钮精简：
+  - 统一订阅、文件与分享卡片为现代卡片风格，并新增日间/夜间现代主题配色预设。
+  - 订阅与文件卡片智能检测有效分享：已有分享直接「复制分享」公开 `/share/...?token=...` 链接，无分享则引导「创建分享」。
+  - 去掉冗余的节点对比、克隆副本、导出配置、源配置跳转与 `⋯` 折叠菜单，每张卡片只保留核心操作。
+  - 「分享」页中的「文件」分组与类型文案统一更名为「配置」。
+- 后端同步上游 `v2.44.41` 核心 `proxy-utils` 协议能力与性能优化：
+  - Mihomo / Clash：修复 VLESS 下行 REALITY 与 XHTTP REALITY `X25519MLKEM768` 判断，支持 XHTTP `max-receive-buffer-per-stream`、Snell v6 与 `clash` 小写目标别名。
+  - Shadowrocket / URI：支持更多非标 VLESS / mieru URI，修复 Trojan / AnyTLS 密码编解码、VMess h2 多 host 与 WireGuard `allowed-ips` 解析。
+  - 性能优化与多客户端支持：优化 YAML 解析与正则排序效率；同步 Surge、Loon、Quantumult X、Surfboard、sing-box 新协议支持。
 
 本次没有数据格式迁移，现有认证、订阅启停、动态地区分组、分享链接和版本回退继续保留。
 

@@ -983,25 +983,34 @@ watchEffect(() => {
     }
 
     .config-card {
-      margin-top: 10px;
+      margin-top: 12px;
       width: 100%;
-      padding: 6px 12px 6px 6px;
+      padding: 8px 14px 8px 8px;
       border-radius: var(--item-card-radios);
+      border: 1px solid var(--card-border-color);
+      box-shadow: var(--card-shadow);
       color: var(--second-text-color);
       background: var(--card-color);
+      transition: border-color 0.18s ease, box-shadow 0.2s ease;
+
+      &:hover {
+        border-color: var(--card-border-hover);
+      }
 
       .title-wrapper {
         cursor: pointer;
         display: flex;
         justify-content: space-between;
         align-items: center;
-        padding: 0 0 0 10px;
+        padding: 4px 0 4px 10px;
       }
 
       h1 {
-        font-size: 14px;
-        padding: 8px 0 2px 0;
-        margin-bottom: 8px;
+        font-size: 14.5px;
+        font-weight: 600;
+        color: var(--primary-text-color);
+        padding: 4px 0;
+        margin: 0;
       }
 
       .config-input-wrapper {
@@ -1020,7 +1029,7 @@ watchEffect(() => {
             width: 16px;
             height: 16px;
             margin-right: 6px;
-            opacity: 0.2;
+            opacity: 0.45;
             filter: brightness(var(--img-brightness));
           }
           :deep(.nut-icon-tips:before) {
@@ -1051,16 +1060,25 @@ watchEffect(() => {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 12px 0 0 0;
-      margin-bottom: 20px;
+      padding: 18px 20px;
+      margin-top: 10px;
+      margin-bottom: 16px;
+      box-sizing: border-box;
+      background: var(--card-color);
+      border: 1px solid var(--card-border-color);
+      border-radius: var(--item-card-radios);
+      box-shadow: var(--card-shadow);
 
       .avatar-wrapper {
         display: flex;
         align-items: center;
-        max-width: 64%;
+        min-width: 0;
+        flex: 1;
 
         :deep(.nut-avatar) {
-          background: var(--card-color);
+          background: var(--surface-subtle);
+          border: 1px solid var(--card-border-color);
+          flex-shrink: 0;
         }
 
         .avatar-fallback {
@@ -1073,10 +1091,11 @@ watchEffect(() => {
         }
 
         .name {
-          margin-left: 12px;
-          font-size: 18px;
-          font-weight: bold;
-          max-width: 64%;
+          margin-left: 14px;
+          font-size: 17px;
+          font-weight: 700;
+          min-width: 0;
+          flex: 1;
           display: flex;
           flex-direction: column;
 
@@ -1085,41 +1104,44 @@ watchEffect(() => {
             text-overflow: ellipsis;
             white-space: nowrap;
             color: var(--primary-text-color);
+            margin: 0;
           }
 
           .des {
-            margin-top: 6px;
-            font-size: 12px;
+            margin-top: 4px;
+            font-size: 12.5px;
             font-weight: normal;
             display: flex;
             flex-direction: column;
             color: var(--comment-text-color);
           }
         }
-
       }
 
       .actions {
-        margin-left: 12px;
+        margin-left: 14px;
         display: flex;
         flex-direction: column;
+        gap: 8px;
+        flex-shrink: 0;
 
         svg {
-          margin-right: 4px;
+          margin-right: 5px;
         }
 
         .upload-btn,
         .download-btn {
-          padding: 0 10px;
-          width: 116px;
+          padding: 0 12px;
+          width: 118px;
+          border-radius: 10px;
         }
 
         .upload-btn {
-          background: transparent;
+          background: var(--primary-soft-bg);
         }
 
         .download-btn {
-          margin-top: 12px;
+          margin-top: 0;
         }
       }
     }

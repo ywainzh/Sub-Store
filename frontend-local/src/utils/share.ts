@@ -473,6 +473,46 @@ export const getSharePublicUrl = ({
   return `${publicHost}/share/${type}/${encodeURIComponent(name)}?token=${encodeURIComponent(token)}`;
 };
 
+export const isShareRecordActive = (
+  share?: Pick<Share, 'mode' | 'count' | 'usedCount' | 'exp'> | null,
+  now: number = Date.now(),
+): boolean => {
+  if (!share) return false;
+  if (share.mode === 'count') {
+    const count = Number(share.count);
+    const usedCount = share.usedCount == null ? 0 : Number(share.usedCount);
+    return (
+      Number.isSafeInteger(count) &&
+      count > 0 &&
+      Number.isSafeInteger(usedCount) &&
+      usedCount >= 0 &&
+      usedCount < count
+    );
+  }
+  if (share.exp != null) {
+    const exp = Number(share.exp);
+    return Number.isFinite(exp) && exp > now;
+  }
+  return true;
+};
+
+export const findActiveShareBySource = (
+  shares: Share[],
+  type: 'sub' | 'col' | 'file',
+  name?: string | null,
+): Share | null => {
+  if (!name || !Array.isArray(shares)) return null;
+  return (
+    shares.find(
+      (item) =>
+        item?.type === type &&
+        item?.name === name &&
+        Boolean(item?.token) &&
+        isShareRecordActive(item),
+    ) || null
+  );
+};
+
 export const normalizeShareBaseUrl = (value?: string | null) => {
   return typeof value === 'string' ? value.trim().replace(/\/+$/, '') : '';
 };

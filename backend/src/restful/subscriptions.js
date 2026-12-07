@@ -30,6 +30,7 @@ import { normalizeEditorLanguageConfig } from '@/utils/editor-language';
 import {
     checkSubscription,
     getAllSubscriptionStatuses,
+    isValidSubscriptionRecord,
     normalizeAvailabilityConfig,
     reconcileSubscriptionStatuses,
     availableSubscriptionUrls,
@@ -345,6 +346,7 @@ function updateSubscription(req, res) {
             // update all collections refer to this name
             const allCols = $.read(COLLECTIONS_KEY) || [];
             for (const collection of allCols) {
+                if (!Array.isArray(collection?.subscriptions)) continue;
                 const idx = collection.subscriptions.indexOf(name);
                 if (idx !== -1) {
                     collection.subscriptions[idx] = sub.name;
@@ -395,7 +397,12 @@ function deleteSubscription(req, res) {
 
 function getAllSubscriptions(req, res) {
     const allSubs = $.read(SUBS_KEY);
-    success(res, allSubs);
+    success(
+        res,
+        (Array.isArray(allSubs) ? allSubs : []).filter(
+            isValidSubscriptionRecord,
+        ),
+    );
 }
 
 function replaceSubscriptions(req, res) {

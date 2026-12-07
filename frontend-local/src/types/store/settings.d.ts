@@ -71,4 +71,4 @@ interface StoragePostData {
   content: String;
 }
 
-type CustomTheme = "light" | "dark";
+type CustomTheme = string;

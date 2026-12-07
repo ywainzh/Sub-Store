@@ -1,5 +1,6 @@
 import request from '@/api';
 import { AxiosPromise } from 'axios';
+import { isValidResourceName } from '@/utils/resourceName';
 
 export function useSubsApi() {
   return {
@@ -82,6 +83,9 @@ export function useSubsApi() {
       type: string,
       name: string,
     ): AxiosPromise<MyAxiosRes> => {
+      if (!isValidResourceName(name)) {
+        throw new Error('Cannot delete a subscription without a valid name');
+      }
       return request({
         url: `/api/${type}/${encodeURIComponent(name)}`,
         method: 'delete',

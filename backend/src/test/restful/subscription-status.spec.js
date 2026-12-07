@@ -571,6 +571,27 @@ describe('subscription availability and automatic recovery', function () {
         expect(maxActive).to.equal(2);
     });
 
+    it('ignores malformed subscription records during status reads and updates', async function () {
+        state[SUBS_KEY].push({});
+        state[COLLECTIONS_KEY].push({});
+
+        const read = await request(registerSubs, 'get', '/api/subs/status');
+        expect(read.statusCode).to.equal(200);
+        expect(read.body.data.subscriptions.map((item) => item.name)).to.deep.equal([
+            'A',
+            'B',
+            'C',
+        ]);
+
+        const updated = await request(registerSubs, 'patch', '/api/sub/:name', {
+            name: 'A',
+            body: { enabled: false },
+        });
+        expect(updated.statusCode).to.equal(200);
+        expect(updated.body.status).to.equal('success');
+        expect(state[SUBS_KEY].find((item) => item.name === 'A').enabled).to.equal(false);
+    });
+
     it('shares concurrent checks of the same source across different URL lists', async function () {
         state[SUBS_KEY][1] = remote(
             'B',

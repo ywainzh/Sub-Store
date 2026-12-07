@@ -113,32 +113,36 @@
     .tabbar {
       padding-top: 8px;
       padding-bottom: v-bind('style.paddingBottom');
-      box-shadow: none;
+      box-shadow: 0 -2px 14px rgba(15, 23, 42, 0.06);
+      border-top: 1px solid var(--card-border-color);
       backdrop-filter: blur(var(--tab-bar-blur));
       -webkit-backdrop-filter: blur(var(--tab-bar-blur));
       background: var(--tab-bar-color);
       @media screen and (min-width: 768px) {
-        border-radius: var(--item-card-radios);
+        border: 1px solid var(--card-border-color);
+        border-radius: 16px;
+        margin-bottom: 8px;
         overflow: hidden;
       }
     }
 
     :deep(.tabbar-item) {
       cursor: pointer;
+      transition: color 0.16s ease;
 
       &.nut-tabbar-item__icon--unactive {
-        color: var(--lowest-text-color);
+        color: var(--comment-text-color);
       }
 
       & > .nut-tabbar-item_icon-box > .nut-tabbar-item_icon-box_nav-word {
-        margin-top: 8px;
+        margin-top: 6px;
         font-weight: 600;
       }
 
       .tabbar-share-icon {
-        width: 22px;
-        height: 22px;
-        font-size: 22px;
+        width: 20px;
+        height: 20px;
+        font-size: 20px;
       }
     }
   }

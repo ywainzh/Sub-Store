@@ -277,7 +277,7 @@
             <div class="list-title" @click="toggleFold('file')">
               <div class="list-title-main">
                 <p>
-                  {{ `${$t(`specificWord.file`)}(${fileShareDataCount})` }}
+                  {{ `${$t(`specificWord.config`)}(${fileShareDataCount})` }}
                 </p>
                 <nut-icon
                   v-if="!isFold('file')"
@@ -469,10 +469,10 @@ import { openDeleteDialog } from "@/utils/deleteDialog";
 
 type ShareGroupKey = "sub" | "col" | "file";
 
-const shareTypeLabelKeyMap: Record<ShareGroupKey, "singleSub" | "collectionSub" | "file"> = {
+const shareTypeLabelKeyMap: Record<ShareGroupKey, "singleSub" | "collectionSub" | "config"> = {
   sub: "singleSub",
   col: "collectionSub",
-  file: "file",
+  file: "config",
 };
 
 const router = useRouter();
@@ -1072,14 +1072,21 @@ const confirmDeleteSelectedShares = () => {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
-  align-items: start;
+  align-items: stretch;
   padding-top: 12px;
 
   > .draggable-item {
     min-width: 0;
     margin: 0;
+    display: flex;
+    flex-direction: column;
     border-radius: var(--item-card-radios);
     overflow: hidden;
+
+    > * {
+      flex: 1;
+      width: 100%;
+    }
   }
 }
 
@@ -1098,37 +1105,60 @@ const confirmDeleteSelectedShares = () => {
     box-sizing: border-box;
     width: 100%;
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    gap: 6px;
     position: fixed;
-    padding: 10px;
+    padding: 8px 12px;
     top: v-bind(tagNavBarHeight);
     z-index: 10;
     backdrop-filter: blur(var(--nav-bar-blur));
     -webkit-backdrop-filter: blur(var(--nav-bar-blur));
     background: var(--nav-bar-color);
-    pointer-events: none;
+    border-bottom: 1px solid var(--card-border-color);
+    pointer-events: auto;
     @include centered-fixed-container;
 
+    &::-webkit-scrollbar {
+      display: none;
+    }
+
     @media screen and (min-width: 768px) {
-      border-radius: var(--item-card-radios);
+      flex-wrap: wrap;
       overflow: hidden;
+      pointer-events: none;
+      top: calc(v-bind(tagNavBarHeight) + 16px);
+      border: 1px solid var(--card-border-color);
+      border-radius: 14px;
+      box-shadow: var(--nav-shadow);
     }
 
     .tag {
-      font-size: 12px;
+      flex-shrink: 0;
+      font-size: 12.5px;
+      font-weight: 500;
       color: var(--second-text-color);
-      margin: 0 5px;
-      padding: 7.5px 2.5px 4px;
+      margin: 0;
+      padding: 5px 12px;
+      border-radius: 999px;
       cursor: pointer;
       pointer-events: auto;
       -webkit-user-select: none;
       user-select: none;
-      border-bottom: 1px solid transparent;
+      transition: background-color 0.16s ease, color 0.16s ease;
+
+      &:hover:not(.current) {
+        background: var(--surface-subtle);
+        color: var(--primary-text-color);
+      }
     }
 
     .current {
-      border-bottom: 1px solid var(--primary-color);
+      background: var(--primary-soft-bg);
       color: var(--primary-color);
+      font-weight: 600;
     }
   }
 }
@@ -1146,6 +1176,10 @@ const confirmDeleteSelectedShares = () => {
   top: 0;
   z-index: 21;
   pointer-events: none;
+
+  @media screen and (min-width: 768px) {
+    top: 8px;
+  }
 }
 
 .link-top-selection-toggle {
@@ -1156,6 +1190,7 @@ const confirmDeleteSelectedShares = () => {
   height: 32px;
   padding: 0;
   border: 0;
+  border-radius: 9px;
   background: transparent;
   color: var(--icon-nav-bar-right);
   cursor: pointer;
@@ -1163,6 +1198,12 @@ const confirmDeleteSelectedShares = () => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  transition: background-color 0.16s ease, color 0.16s ease;
+
+  &:hover {
+    background: var(--surface-subtle);
+    color: var(--primary-color);
+  }
 }
 
 .link-top-create-button {
@@ -1173,6 +1214,7 @@ const confirmDeleteSelectedShares = () => {
   height: 32px;
   padding: 0;
   border: 0;
+  border-radius: 9px;
   background: transparent;
   color: var(--icon-nav-bar-right);
   cursor: pointer;
@@ -1180,6 +1222,12 @@ const confirmDeleteSelectedShares = () => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  transition: background-color 0.16s ease, color 0.16s ease;
+
+  &:hover {
+    background: var(--surface-subtle);
+    color: var(--primary-color);
+  }
 }
 
 .link-top-selection-toggle svg {
@@ -1208,7 +1256,11 @@ const confirmDeleteSelectedShares = () => {
 
   &.is-dual-column {
     height: 100%;
-    align-items: flex-start;
+    align-items: stretch;
+
+    .link-select-checkbox {
+      align-self: center;
+    }
   }
 }
 

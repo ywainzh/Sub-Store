@@ -1,53 +1,28 @@
 export default {
   meta: {
-    name: 'Light Blue',
-    author: 'Keywos',
+    name: '晴空浅蓝',
+    author: 'Sub-Store Modern',
     label: 'light',
     extend: 'light',
   },
   colors: {
-    // 全局高亮色
-    'primary-color': '#a5ccee',
-    'primary-color-end': '#afb6fb',
-    'second-color': '#d4aaf8',
-    'third-color': '#70b496',
+    'primary-color': '#0EA5E9',
+    'primary-color-end': '#6366F1',
+    'primary-soft-bg': 'rgba(14, 165, 233, 0.11)',
+    'primary-soft-bg-hover': 'rgba(14, 165, 233, 0.17)',
+    'second-color': '#818CF8',
+    'third-color': '#10B981',
 
-    'danger-color': '#ff5a4c',
-    'succeed-color': '#49bb88',
-
-    // icon色
-    'icon-nav-bar-right': '#92959d',
-    'unimportant-icon-color': '#00000034',
-
-    // 组件色
-    'status-bar-background-color': '#F4F4F4BB',
-    'background-color': '#F4F4F4',
-    'nav-bar-color': '#F4F4F4BB',
-    'tab-bar-color': '#F4F4F4BB',
-    'popup-color': '#F4F4F4',
-    'divider-color': '#00000006',
-    'card-color': '#FAFAFA',
-    'dialog-color': '#F8F8F8',
-    'switch-close-background-color': '#00000012',
-    'switch-active-background-color': '#478EF2',
-    'compare-item-background-color': '#EEEEEE',
-    'picker-mask-near-color': '#F4F4F448',
-    'picker-mask-far-color': '#F4F4F4',
-
-    // 文字色
-    'primary-text-color': '#303133',
-    'second-text-color': '#606266',
-    'comment-text-color': '#909399',
-    'lowest-text-color': '#c0c4cc',
-
-    // 其他
-    'img-brightness': '0',
-    'nav-bar-blur': '16px',
-    'tab-bar-blur': '16px',
-    'sticky-title-blur': '16px',
-
-    'compare-tag-text-color': '#707277',
-    'compare-tag-background-color': '#c0c4cc',
+    'status-bar-background-color': '#F1F8FE',
+    'background-color': '#F1F8FE',
+    'surface-subtle': '#E6F3FC',
+    'surface-hover': '#DCEEFB',
+    'divider-color': '#E0EEF9',
+    'card-border-color': '#DCECF9',
+    'card-border-hover': '#9FD9F8',
+    'switch-active-background-color': '#0EA5E9',
+    'compare-item-background-color': '#EDF6FD',
+    'compare-tag-text-color': '#0284C7',
+    'compare-tag-background-color': 'rgba(14, 165, 233, 0.12)',
   },
 };
-

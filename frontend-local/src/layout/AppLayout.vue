@@ -28,8 +28,11 @@
 <style scoped lang="scss">
   .app-layout-wrapper {
     flex: 1;
-    padding: 56px 0 v-bind(height) 0;
+    padding: 58px 0 v-bind(height) 0;
     overflow: auto;
-  }
 
+    @media screen and (min-width: 768px) {
+      padding-top: 72px;
+    }
+  }
 </style>

@@ -437,9 +437,13 @@ function checkNeedConfiguration() {
 
 <style lang="scss">
 #app {
-  font-family: "Roboto", "nutui-iconfont", "Noto Sans", Arial, "PingFang SC",
-    "Source Han Sans SC", "Source Han Sans CN", "Microsoft YaHei", "ST Heiti",
-    SimHei, sans-serif;
+  font-family: "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
+    "Noto Sans SC", "Roboto", "nutui-iconfont", -apple-system, BlinkMacSystemFont,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  color: var(--primary-text-color);
   display: flex;
   align-items: center;
   flex-direction: column;
@@ -450,7 +454,6 @@ function checkNeedConfiguration() {
   overflow: hidden;
 
   .page-body {
-    // overflow: hidden;
     flex: 1;
     display: flex;
     flex-direction: column;
@@ -461,5 +464,4 @@ function checkNeedConfiguration() {
 
   overflow-y: auto;
 }
-
 </style>

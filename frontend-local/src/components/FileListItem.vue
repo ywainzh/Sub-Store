@@ -1,233 +1,170 @@
 <template>
-  <!-- 滚动内容 -->
-  <nut-swipe
-    class="sub-item-swipe"
-    :class="{ 'is-dual-column': props.isDualColumn }"
-    ref="swipe"
-    :disabled="props.disabled"
-    @close="setIsMoveClose()"
-    @open="setIsMoveOpen()"
+  <div
+    class="modern-card sub-item-wrapper"
+    :class="{
+      'is-dual-column': props.isDualColumn,
+      'is-simple': appearanceSetting.isSimpleMode,
+      disabled: props.disabled,
+    }"
+    :style="{ padding: itemPadding, '--icon-fit': iconFit }"
+    @click="handleContentClick"
   >
-    <div
-      class="sub-item-wrapper"
-      :class="{ 'is-dual-column': props.isDualColumn }"
-      :style="{ padding: itemPadding, '--icon-fit': iconFit }"
-      @click="handleContentClick"
-    >
+    <div class="modern-card__body">
       <div
+        v-if="appearanceSetting.isShowIcon"
+        class="modern-card__avatar"
         @click.stop="previewFile"
-        class="sub-img-wrappers"
-        :style="{ 'margin-top': imageMarginTop }"
       >
-        <!-- icon visible -->
-        <div v-if="appearanceSetting.isShowIcon">
-          <div v-if="isIconColor">
-            <nut-avatar
-              v-if="props[props.type].icon"
-              :size="avatarSize"
-              :url="rewriteGithubUrl(props[props.type].icon)"
-              bg-color=""
-            />
-            <nut-avatar
-              v-else
-              :size="avatarSize"
-              :url="rewriteGithubUrl(icon)"
-              bg-color=""
-            />
-          </div>
-          <div v-else>
-            <nut-avatar
-              class="sub-item-customer-icon"
-              :size="avatarSize"
-              :url="rewriteGithubUrl(props[props.type].icon || icon)"
-              bg-color=""
-            />
-          </div>
-        </div>
+        <nut-avatar
+          :class="{ 'modern-card__customer-icon': !isIconColor }"
+          :size="avatarSize"
+          :url="rewriteGithubUrl(props[props.type].icon || icon)"
+          bg-color=""
+        />
       </div>
-      <div class="sub-item-content">
-        <div class="sub-item-title-wrapper">
-          <h3
-            v-if="!appearanceSetting.isSimpleMode"
-            class="sub-item-title"
-            :title="displayName"
-          >
-            <span class="sub-item-name">{{ displayName }}</span>
-            <span v-for="i in tag" :key="i" class="tag">
-              <nut-tag>{{ i }}</nut-tag>
-            </span>
-          </h3>
-          <h3
-            v-else
-            class="sub-item-title"
-            style="color: var(--primary-text-color); font-size: 16px"
-            :title="displayName"
-          >
-            <span class="sub-item-name">{{ displayName }}</span>
-            <span v-for="i in tag" :key="i" class="tag">
-              <nut-tag>{{ i }}</nut-tag>
-            </span>
+
+      <div class="modern-card__main">
+        <div class="modern-card__header">
+          <h3 class="modern-card__title" :title="displayName">
+            {{ displayName }}
           </h3>
 
-          <!-- onClickCopyLink 拷贝 -->
-          <div
-            class="sub-item-actions"
-            :style="{ top: titleActionTop }"
-          >
-            <!-- 预览 -->
-            <button
-              v-if="!appearanceSetting.isShowIcon"
-              class="compare-sub-link"
-              @click.stop="previewFile"
+          <div v-if="!appearanceSetting.isSimpleMode" class="modern-card__status">
+            <span
+              class="modern-card__badge"
+              :class="
+                isMihomoFile
+                  ? 'modern-card__badge--primary'
+                  : 'modern-card__badge--muted'
+              "
             >
-              <font-awesome-icon icon="fa-solid fa-eye" />
-            </button>
+              {{ flow }}
+            </span>
+          </div>
+
+          <div v-else class="modern-card__simple-actions">
             <button
-              v-if="shareBtnVisible"
-              class="public-link-action"
-              @click.stop="onClickShareLink"
+              type="button"
+              class="card-btn card-btn--primary card-btn--compact"
+              :class="{ 'is-copied': isCopied }"
+              @pointerdown.stop
+              @click.stop="onClickPrimaryAction"
             >
-              <font-awesome-icon icon="fa-solid fa-share-nodes" />
+              <font-awesome-icon :icon="primaryActionIcon" />
+              <span>{{ primaryActionLabel }}</span>
             </button>
-            <button class="copy-sub-link" @click.stop="onClickCopyLink">
-              <font-awesome-icon icon="fa-solid fa-clone" />
-            </button>
-            <!-- 编辑 -->
             <button
-              v-if="!appearanceSetting.isSimpleMode"
-              class="copy-sub-link"
+              type="button"
+              class="card-tool-btn card-tool-btn--compact"
+              :title="t('cardActions.edit')"
+              :aria-label="t('cardActions.edit')"
+              @pointerdown.stop
               @click.stop="onClickEdit"
             >
               <font-awesome-icon icon="fa-solid fa-pen-nib" />
             </button>
-            <button class="refresh-sub-flow" @click.stop="onClickEdit" v-else>
-              <font-awesome-icon icon="fa-solid fa-pen-nib" />
-            </button>
-
             <button
-              class="copy-sub-link"
-              @click.stop="swipeController"
-              v-if="!isMobile()"
-              ref="moreAction"
+              type="button"
+              class="card-tool-btn card-tool-btn--compact card-tool-btn--danger"
+              :title="t('cardActions.delete')"
+              :aria-label="t('cardActions.delete')"
+              @pointerdown.stop
+              @click.stop="onClickDelete"
             >
-              <font-awesome-icon icon="fa-solid fa-angles-right" />
+              <font-awesome-icon icon="fa-solid fa-trash-can" />
             </button>
           </div>
         </div>
-        <template v-if="!appearanceSetting.isSimpleMode">
-          <p class="sub-item-detail">
-            <template v-if="typeof flow === 'string'">
-              <span>
-                {{ flow }}
-              </span>
-            </template>
-          </p>
-          <p
-            v-if="isDualNonSimpleMode || remark"
-            class="sub-item-remark"
-            :class="{ 'dual-non-simple-second-line': isDualNonSimpleMode }"
-          >
-            <span>{{ isDualNonSimpleMode ? nonSimpleSecondLine : remarkText }}</span>
-          </p>
-        </template>
 
-        <template v-else>
-          <p class="sub-item-detail-isSimple">
-            <template v-if="typeof flow === 'string'">
-              <span style="font-weight: normal">
-                {{ simpleDetailLine }}
-              </span>
-            </template>
-          </p>
-          <p
-            v-if="remark && appearanceSetting.isSimpleShowRemark && !shouldInlineRemarkInSecondLine"
-            class="sub-item-remark"
-          >
-            <span>{{ remarkText }}</span>
-          </p>
-        </template>
+        <div
+          v-if="!appearanceSetting.isSimpleMode && hasTags"
+          class="modern-card__tags"
+        >
+          <span v-for="i in tag" :key="i" class="modern-card__tag">
+            {{ i }}
+          </span>
+        </div>
+
+        <div class="modern-card__meta">
+          <template v-if="!appearanceSetting.isSimpleMode">
+            <p v-if="remarkText" class="modern-card__line">
+              {{ remarkText }}
+            </p>
+            <p
+              v-else
+              class="modern-card__line modern-card__line--single modern-card__line--subtle"
+            >
+              {{ flow }}
+            </p>
+          </template>
+          <template v-else>
+            <p class="modern-card__line modern-card__line--single">
+              {{ simpleDetailLine }}
+            </p>
+            <p
+              v-if="
+                remarkText &&
+                appearanceSetting.isSimpleShowRemark &&
+                !shouldInlineRemarkInSecondLine
+              "
+              class="modern-card__line modern-card__line--single modern-card__line--subtle"
+            >
+              {{ remarkText }}
+            </p>
+          </template>
+        </div>
       </div>
     </div>
-    <!-- 加入判断 开启拖动不显示 -->
-    <template v-if="appearanceSetting.isLeftRight" #left>
-      <!-- Copy -->
-      <div class="sub-item-swipe-btn-wrapper">
-        <nut-button
-          shape="square"
-          type="primary"
-          class="sub-item-swipe-btn"
-          @click="onClickCopyConfig"
-        >
-          <font-awesome-icon icon="fa-solid fa-paste" />
-        </nut-button>
-      </div>
-      <div class="sub-item-swipe-btn-wrapper">
-        <nut-button
-          shape="square"
-          type="success"
-          class="sub-item-swipe-btn"
-          @click="onClickExportFile(name)"
-        >
-          <font-awesome-icon icon="fa-solid fa-file-export" />
-        </nut-button>
-      </div>
-      <!-- preview -->
-      <!-- <div class="sub-item-swipe-btn-wrapper">
-        <nut-button shape="square" type="success" class="sub-item-swipe-btn" @click="onClickPreview">
-          <font-awesome-icon icon="fa-solid fa-eye" />
-        </nut-button>
-      </div> -->
-      <!-- del -->
-      <div class="sub-item-swipe-btn-wrapper">
-        <nut-button
-          shape="square"
-          type="danger"
-          class="sub-item-swipe-btn"
-          @click="onClickDelete"
-        >
-          <font-awesome-icon icon="fa-solid fa-trash-can" />
-        </nut-button>
-      </div>
-    </template>
 
-    <template v-else #right>
-      <div class="sub-item-swipe-btn-wrapper">
-        <nut-button
-          shape="square"
-          type="primary"
-          class="sub-item-swipe-btn"
-          @click="onClickCopyConfig"
+    <div v-if="!appearanceSetting.isSimpleMode" class="modern-card__footer">
+      <div class="modern-card__pills">
+        <button
+          type="button"
+          class="card-btn card-btn--primary"
+          :class="{ 'is-copied': isCopied }"
+          @pointerdown.stop
+          @click.stop="onClickPrimaryAction"
         >
-          <font-awesome-icon icon="fa-solid fa-paste" />
-        </nut-button>
-      </div>
-      <div class="sub-item-swipe-btn-wrapper">
-        <nut-button
-          shape="square"
-          type="success"
-          class="sub-item-swipe-btn"
-          @click="onClickExportFile(name)"
+          <font-awesome-icon :icon="primaryActionIcon" />
+          <span>{{ primaryActionLabel }}</span>
+        </button>
+
+        <button
+          type="button"
+          class="card-btn card-btn--secondary"
+          @pointerdown.stop
+          @click.stop="onClickEdit"
         >
-          <font-awesome-icon icon="fa-solid fa-file-export" />
-        </nut-button>
+          <font-awesome-icon icon="fa-solid fa-pen-nib" />
+          <span>{{ t("cardActions.edit") }}</span>
+        </button>
       </div>
-      <!-- <div class="sub-item-swipe-btn-wrapper">
-        <nut-button shape="square" type="success" class="sub-item-swipe-btn" @click="onClickPreview">
+
+      <div class="modern-card__tools">
+        <button
+          type="button"
+          class="card-tool-btn"
+          :title="t('cardActions.preview')"
+          :aria-label="t('cardActions.preview')"
+          @pointerdown.stop
+          @click.stop="previewFile"
+        >
           <font-awesome-icon icon="fa-solid fa-eye" />
-        </nut-button>
-      </div> -->
-      <div class="sub-item-swipe-btn-wrapper">
-        <nut-button
-          shape="square"
-          type="danger"
-          class="sub-item-swipe-btn"
-          @click="onClickDelete"
+        </button>
+
+        <button
+          type="button"
+          class="card-tool-btn card-tool-btn--danger"
+          :title="t('cardActions.delete')"
+          :aria-label="t('cardActions.delete')"
+          @pointerdown.stop
+          @click.stop="onClickDelete"
         >
           <font-awesome-icon icon="fa-solid fa-trash-can" />
-        </nut-button>
+        </button>
       </div>
-    </template>
-  </nut-swipe>
+    </div>
+  </div>
 
   <FilePreview
     v-if="filePreviewIsVisible"
@@ -240,668 +177,313 @@
 </template>
 
 <script lang="ts" setup>
-  import { useSubsApi } from '@/api/subs';
-  import { useFilesApi } from '@/api/files';
-  import logoIcon from '@/assets/icons/logo.png';
-  import logoRedIcon from '@/assets/icons/logo-red.png';
-  import { usePopupRoute } from '@/hooks/usePopupRoute';
-  import { useAppNotifyStore } from '@/store/appNotify';
-  import { useGlobalStore } from '@/store/global';
-  import { useSettingsStore } from '@/store/settings';
-  import { useSubsStore } from '@/store/subs';
-  import { getString } from '@/utils/flowTransfer';
-  import { createGithubProxyUrlRewriter } from '@/utils/githubProxy';
-  import { resolveImageFit } from '@/utils/iconFit';
-  import { isMobile } from '@/utils/isMobile';
-  import { openDeleteDialog } from '@/utils/deleteDialog';
-  import FilePreview from '@/views/FilePreview.vue';
-  import { Dialog, Toast } from '@nutui/nutui';
-  import dayjs from 'dayjs';
-  import { storeToRefs } from 'pinia';
-  import { computed, ref, toRaw } from 'vue';
-  import { copyText } from '@/utils/clipboard';
-  import { useI18n } from 'vue-i18n';
-  import { useRouter, useRoute } from 'vue-router';
-  import { useHostAPI } from '@/hooks/useHostAPI';
-  import { useBackend } from "@/hooks/useBackend";
-  import clashmetaIcon from '@/assets/icons/clashmeta_color.png';
-  import { isMihomoConfigFileType } from "@/utils/fileType";
-  import { formatPreviewError } from "@/utils/previewError";
-  import { downloadBlobResponse } from '@/utils/download';
+import { Toast } from "@nutui/nutui";
+import { storeToRefs } from "pinia";
+import { computed, onBeforeUnmount, ref } from "vue";
+import { useI18n } from "vue-i18n";
+import { useRoute, useRouter } from "vue-router";
 
-  const { t } = useI18n();
-  const { env } = useBackend();
+import { useFilesApi } from "@/api/files";
+import { useSubsApi } from "@/api/subs";
+import clashmetaIcon from "@/assets/icons/clashmeta_color.png";
+import logoIcon from "@/assets/icons/logo.png";
+import logoRedIcon from "@/assets/icons/logo-red.png";
+import { useBackend } from "@/hooks/useBackend";
+import { useHostAPI } from "@/hooks/useHostAPI";
+import { usePopupRoute } from "@/hooks/usePopupRoute";
+import { useAppNotifyStore } from "@/store/appNotify";
+import { useGlobalStore } from "@/store/global";
+import { useSettingsStore } from "@/store/settings";
+import { useSubsStore } from "@/store/subs";
+import { copyText } from "@/utils/clipboard";
+import { openDeleteDialog } from "@/utils/deleteDialog";
+import { isMihomoConfigFileType } from "@/utils/fileType";
+import { createGithubProxyUrlRewriter } from "@/utils/githubProxy";
+import { resolveImageFit } from "@/utils/iconFit";
+import { formatPreviewError } from "@/utils/previewError";
+import {
+  findActiveShareBySource,
+  getSharePublicUrl,
+} from "@/utils/share";
+import FilePreview from "@/views/FilePreview.vue";
 
-  const props = defineProps<{
-    type: 'sub' | 'collection' | 'file';
-    file?: any;
-    sub?: Sub;
-    collection?: Collection;
-    disabled?: boolean;
-    isDualColumn?: boolean;
-  }>();
-  // console.log('props.disabled')
-  // console.log(props.disabled)
-  let scrollTop = 0;
-  const filePreviewIsVisible = ref(false);
-  usePopupRoute(filePreviewIsVisible);
-  const previewData = ref();
-  const moreAction = ref();
-  const swipe = ref();
-  const swipeIsOpen = ref(false);
-  const compareData = ref();
-  const router = useRouter();
-  const route = useRoute();
-  const globalStore = useGlobalStore();
-  const settingsStore = useSettingsStore();
-  const subsStore = useSubsStore();
-  const subsApi = useSubsApi();
-  const filesApi = useFilesApi();
-  const { appearanceSetting, githubProxy, githubProxyRegex } = storeToRefs(settingsStore);
-  const {
-    isFlowFetching,
-    // isSimpleMode,
-    // isLeftRight,
-    // isIconColor,
-    // isSimpleReicon,
-    // isDefaultIcon
-  } = storeToRefs(globalStore);
+const { t } = useI18n();
+const { env } = useBackend();
 
-  const displayName =
-    props[props.type].displayName || props[props.type]['display-name'] || props[props.type].name;
+const props = defineProps<{
+  type: "sub" | "collection" | "file";
+  file?: any;
+  sub?: Sub;
+  collection?: Collection;
+  disabled?: boolean;
+  isDualColumn?: boolean;
+}>();
 
-  const name = props[props.type].name;
-  const tag = props[props.type].tag;
-  const remark = props[props.type].remark;
-  const remarkText = computed(() => {
-    if (remark) {
-      return remark;
-    } else {
-      return "";
-    }
-  })
-  const shouldInlineRemarkInSecondLine = computed(() => {
-    return Boolean(
-      props.isDualColumn
-      && appearanceSetting.value.isSimpleMode
-      && remarkText.value
-      && appearanceSetting.value.isSimpleShowRemark
-    );
-  });
-  const isDualNonSimpleMode = computed(() => {
-    return Boolean(
-      props.isDualColumn
-      && !appearanceSetting.value.isSimpleMode,
-    );
-  });
-  const { flows } = storeToRefs(subsStore);
-  const icon = computed(() => {
-    if (isMihomoConfigFileType(props.file.type)) return clashmetaIcon;
-    return appearanceSetting.value.isDefaultIcon ? logoIcon : logoRedIcon;
-  })
-  const avatarSize = computed(() => {
-    if (appearanceSetting.value.isSimpleMode) return '36';
-    return props.isDualColumn ? '40' : '48';
-  });
-  const itemPadding = computed(() => {
-    if (appearanceSetting.value.isSimpleMode) return '9px';
-    return props.isDualColumn ? '12px' : '16px';
-  });
-  const imageMarginTop = computed(() => {
-    if (appearanceSetting.value.isSimpleMode) return '5px';
-    return props.isDualColumn ? '2px' : '0';
-  });
-  const titleActionTop = computed(() => {
-    if (appearanceSetting.value.isSimpleMode) return '8px';
-    return props.isDualColumn ? '2px' : '0';
-  });
-  const githubUrlRewriter = computed(() => {
-    return createGithubProxyUrlRewriter(githubProxy.value, githubProxyRegex.value);
-  });
-  const rewriteGithubUrl = (url?: string | null) => {
-    return githubUrlRewriter.value(url);
-  };
-  const isIconColor = computed(() => {
-    return props.file.isIconColor !== false;
-  });
-  const iconFit = computed(() => {
-    return resolveImageFit(props.file.iconFit, appearanceSetting.value.iconFit);
-  });
+const emit = defineEmits(["share"]);
 
-  const collectionDetail = computed(() => {
-    const nameList = props?.collection.subscriptions || [];
-    if (nameList.length === 0) {
-      return t('subPage.collectionItem.noSub');
-    } else {
-      const displayNameList = nameList.map(name => {
-        const sub = subsStore.getOneSub(name);
-        return sub?.displayName || sub?.['display-name'] || sub.name || `${name}(🚫)`;
-      });
-      return `${t('subPage.collectionItem.contain')}：${displayNameList.join(
-        '、'
-      )}`;
-    }
-  });
+let scrollTop = 0;
+const filePreviewIsVisible = ref(false);
+usePopupRoute(filePreviewIsVisible);
+const previewData = ref();
 
-  const flow = computed(() => {
-    if (isMihomoConfigFileType(props.file.type)) return t('filePage.type.mihomoConfig');
-    if (props.file.source === 'remote') return t('filePage.source.remote');
-    return t('filePage.source.local');
-  });
-  const simpleDetailLine = computed(() => {
-    if (!shouldInlineRemarkInSecondLine.value) {
-      return flow.value;
-    }
+const router = useRouter();
+const route = useRoute();
+const globalStore = useGlobalStore();
+const settingsStore = useSettingsStore();
+const subsStore = useSubsStore();
+const subsApi = useSubsApi();
+const filesApi = useFilesApi();
+const { appearanceSetting, githubProxy, githubProxyRegex } =
+  storeToRefs(settingsStore);
+const { showNotify } = useAppNotifyStore();
+const { currentUrl: host, currentShareBaseUrl } = useHostAPI();
 
-    return [flow.value, remarkText.value].filter(Boolean).join(" · ");
-  });
-  const nonSimpleSecondLine = computed(() => {
-    return remarkText.value;
-  });
+const isCopied = ref(false);
+let copyResetTimer: ReturnType<typeof setTimeout> | null = null;
+onBeforeUnmount(() => {
+  if (copyResetTimer) clearTimeout(copyResetTimer);
+});
 
-  const closePreview = () => {
-    document.querySelector('html').style['overflow-y'] = '';
-    document.querySelector('html').style.height = '';
-    document.body.style.height = '';
-    document.body.style['overflow-y'] = '';
-    (document.querySelector('#app') as HTMLElement).style['overflow-y'] = '';
-    (document.querySelector('#app') as HTMLElement).style.height = '';
+const displayName =
+  props[props.type].displayName ||
+  props[props.type]["display-name"] ||
+  props[props.type].name;
 
-    filePreviewIsVisible.value = false;
+const name = props[props.type].name;
+const tag = props[props.type].tag;
+const hasTags = computed(() => Array.isArray(tag) && tag.length > 0);
+const remark = props[props.type].remark;
+const remarkText = computed(() => remark || "");
 
-    window.scrollTo({
-        top: scrollTop,
-        behavior: "instant" as any,
+const shouldInlineRemarkInSecondLine = computed(() => {
+  return Boolean(
+    props.isDualColumn &&
+      appearanceSetting.value.isSimpleMode &&
+      remarkText.value &&
+      appearanceSetting.value.isSimpleShowRemark,
+  );
+});
+
+const isMihomoFile = computed(() => isMihomoConfigFileType(props.file?.type));
+const icon = computed(() => {
+  if (isMihomoFile.value) return clashmetaIcon;
+  return appearanceSetting.value.isDefaultIcon ? logoIcon : logoRedIcon;
+});
+const avatarSize = computed(() => {
+  if (appearanceSetting.value.isSimpleMode) return "36";
+  return props.isDualColumn ? "40" : "44";
+});
+const itemPadding = computed(() => {
+  if (appearanceSetting.value.isSimpleMode) return "10px 12px";
+  return props.isDualColumn ? "13px 14px" : "15px 16px";
+});
+const githubUrlRewriter = computed(() => {
+  return createGithubProxyUrlRewriter(githubProxy.value, githubProxyRegex.value);
+});
+const rewriteGithubUrl = (url?: string | null) => {
+  return githubUrlRewriter.value(url);
+};
+const isIconColor = computed(() => {
+  return props.file?.isIconColor !== false;
+});
+const iconFit = computed(() => {
+  return resolveImageFit(props.file?.iconFit, appearanceSetting.value.iconFit);
+});
+
+const flow = computed(() => {
+  if (isMihomoFile.value) return t("filePage.type.mihomoConfig");
+  if (props.file?.source === "remote") return t("filePage.source.remote");
+  return t("filePage.source.local");
+});
+
+const simpleDetailLine = computed(() => {
+  if (!shouldInlineRemarkInSecondLine.value) {
+    return flow.value;
+  }
+  return [flow.value, remarkText.value].filter(Boolean).join(" · ");
+});
+
+const shareBtnVisible = computed(() => {
+  return Boolean(env.value?.feature?.share);
+});
+const secretPath = computed(() => {
+  return env.value?.meta?.node?.env?.SUB_STORE_FRONTEND_BACKEND_PATH || "";
+});
+const activeShare = computed(() => {
+  if (!shareBtnVisible.value) return null;
+  return findActiveShareBySource(subsStore.shares, "file", name);
+});
+const activeShareUrl = computed(() => {
+  if (!activeShare.value?.token) return "";
+  try {
+    return getSharePublicUrl({
+      host: host.value,
+      shareBaseUrl: currentShareBaseUrl.value,
+      secretPath: secretPath.value,
+      type: "file",
+      name,
+      token: activeShare.value.token,
     });
+  } catch {
+    return "";
+  }
+});
+const hasActiveShare = computed(() => Boolean(activeShareUrl.value));
+const primaryActionMode = computed<"copyShare" | "createShare" | "copy">(() => {
+  if (!shareBtnVisible.value) return "copy";
+  return hasActiveShare.value ? "copyShare" : "createShare";
+});
+const primaryActionLabel = computed(() => {
+  if (isCopied.value) return t("cardActions.copied");
+  if (primaryActionMode.value === "copyShare") return t("cardActions.copyShare");
+  if (primaryActionMode.value === "createShare") {
+    return t("cardActions.createShare");
+  }
+  return t("cardActions.copy");
+});
+const primaryActionIcon = computed(() => {
+  if (isCopied.value) return "fa-solid fa-check";
+  if (primaryActionMode.value === "createShare") return "fa-solid fa-share-nodes";
+  return "fa-solid fa-clone";
+});
 
-    router.back();
-  };
+const closePreview = () => {
+  document.querySelector("html").style["overflow-y"] = "";
+  document.querySelector("html").style.height = "";
+  document.body.style.height = "";
+  document.body.style["overflow-y"] = "";
+  (document.querySelector("#app") as HTMLElement).style["overflow-y"] = "";
+  (document.querySelector("#app") as HTMLElement).style.height = "";
 
-  const doPreview = async (fileData: any) => {
-    Toast.loading('生成中...', { id: 'compare', cover: true, duration: 1500 });
-    try {
-      const res = await subsApi.compareSub('file', fileData);
-      if (res?.data?.status === 'success') {
-        previewData.value = res.data.data;
-      } else {
-        previewData.value = { processed: formatPreviewError(res) };
-      }
-    } catch (e) {
-      console.error(e);
-      previewData.value = { processed: formatPreviewError(e) };
-    }
-    Toast.hide('compare');
-  };
+  filePreviewIsVisible.value = false;
 
-  const openPreviewPanel = () => {
-    scrollTop = document.documentElement.scrollTop || document.body.scrollTop;
-    globalStore.setSavedPositions(route.path, { left: 0, top: scrollTop });
-
-    document.querySelector('html').style['overflow-y'] = 'hidden';
-    document.querySelector('html').style.height = '100%';
-    document.body.style.height = '100%';
-    document.body.style['overflow-y'] = 'hidden';
-    (document.querySelector('#app') as HTMLElement).style['overflow-y'] = 'hidden';
-    (document.querySelector('#app') as HTMLElement).style.height = '100%';
-
-    filePreviewIsVisible.value = true;
-  };
-
-  const previewFile = async () => {
-    await doPreview(props.file);
-    openPreviewPanel();
-  };
-
-  const refreshPreview = async () => {
-    try {
-      const fileRes = await filesApi.getWholeFile(name);
-      const latestFile = (fileRes?.data?.status === 'success' ? fileRes.data.data : null) ?? props.file;
-      await doPreview(latestFile);
-      // 同步更新 store，使进入编辑器时数据一致
-      subsStore.setOneData('files', name, latestFile);
-    } catch (e) {
-      console.error(e);
-      previewData.value = { processed: formatPreviewError(e) };
-      Toast.hide('compare');
-    }
-  };
-
-  const swipeController = () => {
-    if (swipeIsOpen.value) {
-      swipe.value.close();
-      swipeIsOpen.value = false;
-      if(moreAction.value) moreAction.value.style.transform = 'rotate(0deg)';
-
-      document.removeEventListener('click', handleGlobalClick);
-    } else {
-      if (appearanceSetting.value.isLeftRight) {
-        swipe.value.open('right');
-        setTimeout(() => {
-          swipeIsOpen.value = true;
-          setTimeout(() => {
-            document.addEventListener('click', handleGlobalClick);
-          }, 10);
-        }, 100);
-      } else {
-        swipe.value.open('left');
-        setTimeout(() => {
-          swipeIsOpen.value = true;
-          if(moreAction.value) moreAction.value.style.transform = 'rotate(180deg)';
-
-          setTimeout(() => {
-            document.addEventListener('click', handleGlobalClick);
-          }, 10);
-        }, 100);
-      }
-    }
-  };
-
-  const handleGlobalClick = (event) => {
-    const swipeRightEl = document.querySelector('.nut-swipe__right');
-    const swipeLeftEl = document.querySelector('.nut-swipe__left');
-
-    if ((swipeRightEl && swipeRightEl.contains(event.target)) ||
-        (swipeLeftEl && swipeLeftEl.contains(event.target))) {
-      return;
-    }
-
-    swipe.value.close();
-    swipeIsOpen.value = false;
-    if (moreAction.value) moreAction.value.style.transform = 'rotate(0deg)';
-
-    document.removeEventListener('click', handleGlobalClick);
-  };
-
-  const ismove = ref(false);
-
-  const setIsMoveOpen = () => {
-    ismove.value = true;
-
-    setTimeout(() => {
-      swipeIsOpen.value = true;
-      if (moreAction.value) moreAction.value.style.transform = 'rotate(180deg)';
-    }, 100);
-
-    setTimeoutTF();
-  };
-
-  const setIsMoveClose = () => {
-    ismove.value = true;
-    swipeIsOpen.value = false;
-    if (moreAction.value) moreAction.value.style.transform = 'rotate(0deg)';
-    setTimeoutTF();
-  };
-
-  const setTimeoutTF = () => {
-    setTimeout(() => {
-      ismove.value = false;
-    }, 200);
-  };
-
-  const handleContentClick = (event) => {
-    event.stopPropagation();
-
-    if (swipeIsOpen.value) {
-      swipe.value.close();
-      swipeIsOpen.value = false;
-      if (moreAction.value) moreAction.value.style.transform = 'rotate(0deg)';
-      return;
-    }
-
-    if (!ismove.value) {
-      previewFile();
-    }
-  };
-
-  const onDeleteConfirm = async () => {
-    await subsStore.deleteFile(name);
-    // Notify.danger(t('subPage.deleteSub.succeedNotify'), { duration: 1500 });
-  };
-
-  const closeExpandedMenu = () => {
-    swipe.value.close();
-    swipeIsOpen.value = false;
-    if (moreAction.value) moreAction.value.style.transform = 'rotate(0deg)';
-    document.removeEventListener('click', handleGlobalClick);
-  };
-
-
-  const onClickCopyConfig = async () => {
-    const data = JSON.parse(JSON.stringify(toRaw(props.file)));
-    data.name += `-copy${~~(Math.random() * 10000)}`;
-
-    Toast.loading(t('subPage.copyConfigNotify.loading'), { id: 'copyConfig' });
-    await filesApi.createFile(data);
-    await subsStore.fetchSubsData();
-    Toast.hide('copyConfig');
-    showNotify({ title: t('subPage.copyConfigNotify.succeed') });
-    closeExpandedMenu();
-  };
-
-  const onClickEdit = () => {
-    router.push(`/edit/${props.type}s/${encodeURIComponent(name)}`);
-  };
-
-  const onClickDelete = () => {
-    openDeleteDialog({
-      title: t('subPage.deleteSub.title'),
-      content: t('subPage.deleteSub.desc', { displayName }),
-      cancelText: t('subPage.deleteSub.btn.cancel'),
-      confirmText: t('subPage.deleteSub.btn.confirm'),
-      onConfirm: () => onDeleteConfirm(),
-    });
-  };
-
-  const { showNotify } = useAppNotifyStore();
-  const { currentUrl: host } = useHostAPI();
-  const emit = defineEmits(["share"]);
-
-  const shareBtnVisible = computed(() => {
-    return env.value?.feature?.share;
+  window.scrollTo({
+    top: scrollTop,
+    behavior: "instant" as any,
   });
 
-  const onClickExportFile = async (name: string) => {
-    Toast.loading(t('subPage.exportConfigNotify.loading'), { id: 'exportConfig' });
-    try {
-      downloadBlobResponse(
-        await filesApi.exportFile(name),
-        `sub-store_file_${name}.json`,
-      );
-      showNotify({ title: t('subPage.exportConfigNotify.succeed') });
-    } catch (e) {
-      console.error(e);
-      showNotify({
-        type: 'danger',
-        title: t('subPage.exportConfigNotify.failed', {
-          e: e instanceof Error ? e.message : e,
-        }),
-      });
-    } finally {
-      Toast.hide('exportConfig');
-      closeExpandedMenu();
+  router.back();
+};
+
+const doPreview = async (fileData: any) => {
+  Toast.loading("生成中...", { id: "compare", cover: true, duration: 1500 });
+  try {
+    const res = await subsApi.compareSub("file", fileData);
+    if (res?.data?.status === "success") {
+      previewData.value = res.data.data;
+    } else {
+      previewData.value = { processed: formatPreviewError(res) };
     }
-  };
+  } catch (e) {
+    console.error(e);
+    previewData.value = { processed: formatPreviewError(e) };
+  }
+  Toast.hide("compare");
+};
 
-  const onClickShareLink = async () => {
-    console.log('props', props)
-    const type = props.type;
-    const data = props.file;
-    emit("share", data, type);
-  };
-  const onClickCopyLink = async () => {
-    const path = `/api/file/${encodeURIComponent(name)}`;
-    const url = `${host.value}${path}`;
+const openPreviewPanel = () => {
+  scrollTop = document.documentElement.scrollTop || document.body.scrollTop;
+  globalStore.setSavedPositions(route.path, { left: 0, top: scrollTop });
 
+  document.querySelector("html").style["overflow-y"] = "hidden";
+  document.querySelector("html").style.height = "100%";
+  document.body.style.height = "100%";
+  document.body.style["overflow-y"] = "hidden";
+  (document.querySelector("#app") as HTMLElement).style["overflow-y"] = "hidden";
+  (document.querySelector("#app") as HTMLElement).style.height = "100%";
+
+  filePreviewIsVisible.value = true;
+};
+
+const previewFile = async () => {
+  await doPreview(props.file);
+  openPreviewPanel();
+};
+
+const refreshPreview = async () => {
+  try {
+    const fileRes = await filesApi.getWholeFile(name);
+    const latestFile =
+      (fileRes?.data?.status === "success" ? fileRes.data.data : null) ??
+      props.file;
+    await doPreview(latestFile);
+    subsStore.setOneData("files", name, latestFile);
+  } catch (e) {
+    console.error(e);
+    previewData.value = { processed: formatPreviewError(e) };
+    Toast.hide("compare");
+  }
+};
+
+const handleContentClick = (event: MouseEvent) => {
+  if (props.disabled) return;
+  event.stopPropagation();
+  previewFile();
+};
+
+const onDeleteConfirm = async () => {
+  await subsStore.deleteFile(name);
+};
+
+const onClickEdit = () => {
+  router.push(`/edit/${props.type}s/${encodeURIComponent(name)}`);
+};
+
+const onClickDelete = () => {
+  openDeleteDialog({
+    title: t("subPage.deleteSub.title"),
+    content: t("subPage.deleteSub.desc", { displayName }),
+    cancelText: t("subPage.deleteSub.btn.cancel"),
+    confirmText: t("subPage.deleteSub.btn.confirm"),
+    onConfirm: () => onDeleteConfirm(),
+  });
+};
+
+const onClickShareLink = async () => {
+  emit("share", props.file, props.type);
+};
+
+const markCopied = () => {
+  isCopied.value = true;
+  if (copyResetTimer) clearTimeout(copyResetTimer);
+  copyResetTimer = setTimeout(() => {
+    isCopied.value = false;
+  }, 1500);
+};
+
+const onClickPrimaryAction = async () => {
+  if (primaryActionMode.value === "createShare") {
+    await onClickShareLink();
+    return;
+  }
+  if (primaryActionMode.value === "copyShare") {
     try {
-      await copyText(url);
-      showNotify({ title: t('filePage.copyNotify.succeed', { path }) });
+      await copyText(activeShareUrl.value);
+      markCopied();
+      showNotify({ title: t("sharePage.copyShare.succeedNotify") });
     } catch (error) {
-      Toast.fail(t("filePage.copyNotify.failed", { e: error?.message ?? String(error) }));
+      Toast.fail(
+        t("filePage.copyNotify.failed", { e: error?.message ?? String(error) }),
+      );
     }
-  };
+    return;
+  }
 
+  const path = `/api/file/${encodeURIComponent(name)}`;
+  const url = `${host.value}${path}`;
 
+  try {
+    await copyText(url);
+    markCopied();
+    showNotify({ title: t("filePage.copyNotify.succeed", { path }) });
+  } catch (error) {
+    Toast.fail(
+      t("filePage.copyNotify.failed", { e: error?.message ?? String(error) }),
+    );
+  }
+};
 </script>
 
 <style lang="scss" scoped>
-  .sub-item-customer-icon {
-    :deep(img) {
-      & {
-        opacity: 0.8;
-        filter: brightness(var(--img-brightness));
-      }
-    }
-  }
-
-  .sub-item-wrapper {
-    line-height: 1.4;
-    margin-left: auto;
-    margin-right: auto;
-    border-radius: var(--item-card-radios);
-    display: flex;
-    min-width: 0;
-    background: var(--card-color);
-    cursor: pointer;
-    position: relative;
-    overflow: hidden;
-
-    :deep(.nut-avatar) {
-      flex-shrink: 0;
-      width: 56px;
-      height: 56px;
-      margin-right: 15px;
-      border-radius: 12px;
-
-      img {
-        object-fit: var(--icon-fit, cover);
-        border-radius: 10px;
-      }
-    }
-
-    > .sub-item-content {
-      flex: 1;
-      min-width: 0;
-      line-height: 1.6;
-      display: flex;
-      flex-direction: column;
-
-      .sub-item-title-wrapper {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 2px;
-
-        .sub-item-title {
-          flex: 1 1 auto;
-          min-width: 0;
-          display: flex;
-          align-items: center;
-          gap: 3px;
-          white-space: nowrap;
-          overflow: hidden;
-          font-size: 16px;
-          color: var(--primary-text-color);
-          vertical-align: middle;
-        }
-        .sub-item-name {
-          min-width: 0;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-        }
-        .tag {
-          display: inline-flex;
-          flex: 0 0 auto;
-          margin: 0 1px;
-
-          :deep(.nut-tag) {
-            padding: 2px 3px;
-            font-size: 11px;
-            line-height: 1.2;
-          }
-        }
-        .compare-sub-link,
-        .public-link-action,
-        .copy-sub-link,
-        .refresh-sub-flow {
-          background-color: transparent;
-          border: none;
-          padding: 11px 6px;
-          margin: -11px 0;
-          cursor: pointer;
-          display: inline-flex;
-          justify-content: center;
-          align-items: center;
-
-          svg {
-            width: 16px;
-            height: 16px;
-            color: var(--comment-text-color);
-          }
-        }
-
-        button {
-          white-space: nowrap;
-        }
-      }
-
-      .sub-item-actions {
-        position: relative;
-        display: flex;
-        align-items: center;
-        flex-shrink: 0;
-      }
-
-      .sub-item-detail {
-        display: -webkit-box;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 3;
-        word-wrap: break-word;
-        word-break: break-all;
-        overflow: hidden;
-        margin-top: 4px;
-        font-size: 12px;
-        color: var(--comment-text-color);
-
-        span {
-          display: block;
-          line-height: 1.8;
-        }
-      }
-      .sub-item-remark {
-        display: -webkit-box;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 2;
-        word-wrap: break-word;
-        word-break: break-all;
-        overflow: hidden;
-        margin-top: 4px;
-        font-size: 12px;
-        color: var(--comment-text-color);
-
-        span {
-          display: block;
-          line-height: 1.5;
-        }
-      }
-
-      .sub-item-detail-isSimple {
-        display: -webkit-box;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 1;
-        word-wrap: break-word;
-        word-break: break-all;
-        overflow: hidden;
-        font-size: 12px;
-        // margin-top: 3.5px;
-        max-width: 80%;
-        color: var(--comment-text-color);
-      }
-    }
-  }
-
-  .sub-item-swipe.is-dual-column {
-    .sub-item-wrapper {
-      :deep(.nut-avatar) {
-        margin-right: 12px;
-      }
-
-      > .sub-item-content {
-        .sub-item-title-wrapper {
-          align-items: flex-start;
-          gap: 6px;
-        }
-
-        .sub-item-title {
-          font-size: 15px;
-        }
-
-        .compare-sub-link,
-        .public-link-action,
-        .copy-sub-link,
-        .refresh-sub-flow {
-          padding: 11px 6px;
-          margin: -11px 0;
-        }
-
-        .sub-item-detail {
-          -webkit-line-clamp: 1;
-        }
-
-        .sub-item-remark {
-          -webkit-line-clamp: 1;
-        }
-
-        .dual-non-simple-second-line {
-          min-height: 18px;
-        }
-
-        .sub-item-detail-isSimple {
-          max-width: 100%;
-        }
-      }
-    }
-  }
-
-  .sub-item-swipe {
-    display: block;
-    min-width: 0;
-    :deep(.nut-swipe__left) {
-      .sub-item-swipe-btn-wrapper {
-        padding-left: 24px;
-      }
-    }
-
-    :deep(.nut-swipe__right),
-    :deep(.nut-swipe__left) {
-      display: flex;
-      justify-content: space-around;
-      align-items: center;
-
-      .sub-item-swipe-btn-wrapper {
-        padding-left: 14px;
-
-        &:last-child {
-          padding-right: 14px;
-        }
-
-        .sub-item-swipe-btn {
-          border-radius: 50%;
-          height: 46px;
-          width: 44px;
-        }
-      }
-    }
-  }
-
-  .desc-about {
-    display: block;
-    padding: 100px 30px 350px;
-    color: var(--comment-text-color);
-    font-size: 12px;
-    line-height: 20px;
-    margin-top: 8px;
-    margin-bottom: 20px;
-    text-align: left;
-  }
-
-  .desc-about span {
-    display: inline-block;
-    padding: 6px 0 0 0;
-  }
-
-  .desc-title a,
-  .desc-about a {
-    color: var(--primary-color);
-  }
-
-  .subs-list-wrapper {
-    margin-bottom: 36px;
-    position: relative;
-  }
-
-  .sub-img-wrappers {
-    display: flex;
-    align-items: center;
-  }
+@import "@/assets/styles/modern-card.scss";
 </style>

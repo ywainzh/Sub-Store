@@ -33,51 +33,60 @@ const emit = defineEmits<{
 
 <style scoped lang="scss">
 .state-switch {
-  flex: 0 0 44px;
+  position: relative;
+  flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
+  min-width: 38px;
+  height: 24px;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: 999px;
   background: transparent;
   cursor: pointer;
   vertical-align: middle;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -8px -4px;
+  }
+
   &:focus-visible {
     outline: 2px solid var(--primary-color);
     outline-offset: 2px;
   }
   &:disabled {
     cursor: default;
-    opacity: 0.6;
+    opacity: 0.55;
   }
 }
 .switch-track {
-  width: 36px;
-  height: 20px;
+  width: 38px;
+  height: 22px;
   padding: 2px;
   box-sizing: border-box;
-  border-radius: 20px;
-  background: var(--comment-text-color);
-  transition: background-color 0.15s ease;
+  border-radius: 999px;
+  background: var(--switch-close-background-color, var(--comment-text-color));
+  transition: background-color 0.18s ease, box-shadow 0.18s ease;
   &.on {
-    background: var(--primary-color);
+    background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-color-end) 100%);
   }
 }
 .switch-thumb {
   display: block;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
-  background: var(--card-color);
-  transition: transform 0.15s ease;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.20);
+  transition: transform 0.18s cubic-bezier(0.4, 0, 0.2, 1);
   .on & {
     transform: translateX(16px);
   }
   &.loading {
-    opacity: 0.6;
+    opacity: 0.65;
   }
 }
 @media (prefers-reduced-motion: reduce) {

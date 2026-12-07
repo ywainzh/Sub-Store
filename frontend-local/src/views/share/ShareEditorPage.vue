@@ -728,7 +728,7 @@ const sourceOptions = computed(() => {
   if (subsStore.files.length > 0) {
     options.push({
       value: "file",
-      text: t("specificWord.file"),
+      text: t("specificWord.config"),
       children: buildChildren(subsStore.files),
     });
   }

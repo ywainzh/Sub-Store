@@ -1,31 +1,46 @@
-# Clash 分流规则配置（file + 动态节点分组）技术手册
+# Clash 分流配置文件操作手册（单个 / 多个）
 
-> 适用：Clash Verge（内核 Mihomo / Clash Meta）
-> 说明：如何把一份「带分流量规规则的完整 Clash 配置」做成 Sub-Store 里的 **file**，
-> 并让节点实时来自 `collection`（组合订阅），实现**增删节点自动进分组**。
+> 适用：用户明确要求新建或维护带分流规则的完整 Clash / Mihomo 配置文件。
+> **新建成功 → 检测正常 → 汇报结果并结束。** 单个文件、多个文件都不自动执行分享流程。
 
----
+仅导入单条或多条节点订阅时，执行 [订阅操作手册](SUB-IMPORT.md) 即可。
+维护已经在客户端使用的 `Clash-Full` 时，当前分组与刷新方式以 [SHARE-REFRESH.md](SHARE-REFRESH.md) 为准。
 
-## 0. 背景与目标
+## 0. 区分订阅、组合、配置文件与分享
 
-- **要一份带分流量规则的 Clash 配置**（`mode: rule`，含 proxy-groups、rules、rule-providers）。
-- **节点不要写死**：配置里的节点由 Sub-Store 的 `collection`（如「大海的海」）**动态注入**，
-  在 Sub-Store 增删节点 → 分享链接刷新即自动带新节点、并自动进对应分组。
-- 关键机制 = **「mihomo 配置文件(file) + proxy-providers(ocean) + URLTest/Select 分组」**。
+| 对象 | 用途 | 创建接口 | 默认结束条件 |
+| --- | --- | --- | --- |
+| 单条订阅 `sub` | 保存本地节点或机场来源，一条可包含多个节点 | `POST /api/subs` | 创建、回读与检测通过 |
+| 多条订阅 | 批量保存多个独立来源 | 逐个 `POST /api/subs` | 逐条创建、逐条检测通过 |
+| 组合订阅 `collection` | 合并明确指定的来源 | `POST /api/collections` | 成员与组合输出检测通过 |
+| 完整配置文件 `file` | 保存节点注入、代理组、DNS 和分流规则 | `POST /api/files` | 保存、预览与配置检查通过 |
+| 分享记录 `token` | 让指定资源通过分享链接访问 | `POST /api/token` | 仅在任务明确要求分享时处理 |
 
----
+多个同名 `Clash-Full` 分享卡片可以指向同一份文件；修改文件内容不需要再创建分享记录。
+新建订阅不自动升级为创建组合、配置文件或分享。仅在任务明确要求相应对象时执行对应流程。
 
-## 1. 实现的三大要素
+所有管理接口都需要有效的管理 Cookie 或 Bearer API token；包括本机回环请求。
+分享 token 仅用于 `/share/`，不能当作管理凭据。接口中的 `:name` 必须 URL 编码。
 
-### 1.1 配置文件类型 `mihomoConfig`
-Sub-Store 里存一种文件，`content` 是**原始想分流的配置模板**（完整注册对象）。
-- `type: "mihomoConfig"`（= mihomo/Clash Meta 配置）
-- **`sourceType: "local"`**（⚠️ 必须 `local`，这样 `content` 才会被保存/保留；
-  这款后端原生 mihomo 中 `sourceType:"none"` 会 `safeDump({})` 覆盖丢 content）
-- 通过 **`Add Proxies From Subscription Operator`** 注入节点到顶层 `proxies`。
+## 1. 当前完整配置的组成
 
-### 1.2 `Add Proxies From Subscription Operator`（动态节点）
-把 collection（组合订阅）的节点**动态写入** `proxies`：
+### 1.1 文件类型与原始模板
+
+- `type: "mihomoConfig"`。
+- `sourceType: "local"`；`content` 保存原始 YAML 模板，不能使用会丢弃本地内容的 `sourceType: "none"`。
+- 保留用户要求的 `mode`、`dns`、`rules`、`rule-providers` 与功能分组。
+- 模板不写死动态节点或地区列表。已有配置以管理 API 回读的原文件为基础，只改任务要求的内容。
+
+### 1.2 注入节点，再生成动态地区组
+
+当前 `Clash-Full` 的处理器按以下顺序执行：
+
+1. `Add Proxies From Subscription Operator` 从组合「大海的海」注入启用节点，替换顶层 `proxies`。
+2. 内联 `Script Operator` 执行 [dynamic-region-groups.js](../scripts/dynamic-region-groups.js)，
+   根据本次节点名称生成地区 `select`、自动 `url-test` 和图标。
+
+注入处理器的参数为：
+
 ```json
 {
   "type": "Add Proxies From Subscription Operator",
@@ -37,167 +52,133 @@ Sub-Store 里存一种文件，`content` 是**原始想分流的配置模板**�
   }
 }
 ```
-- `sourceType:"collection"` + `sourceName:"大海的海"` → 每次生成时把当时 collection 的所有节点写入 `proxies` 顶层。
-- `position:"replace"` 控制是覆盖还是插入。
 
-### 1.3 `proxy-providers` + `use` + `filter`（动态分组 / 自动区域）
-仅“写入 `proxies` 顶层”还不够：proxy-groups 要引用**具体节点名**，而节点是动态的，
-所以不能手写节点名。用 **mihomo 的 `proxy-providers`** 让分组引用一个**HTTP 订阅源**，
-再配合 `use:` 一 `filter:`（正则）把节点自动归进对应区域组：
+后续脚本使用 `args.mode: "script"`，`args.content` 为脚本全文，入口是 `main(config)`。
+准备存储模板时使用脚本中的 `prepareRegionTemplate(config)`，清理固定地区组和对应引用。
+新配置如使用其它来源，按任务指定的来源配置；不自动创建组合或修改现有组合的成员。
 
-```yaml
-proxy-providers:
-  ocean:
-    type: http
-    url: "https://sub-store.0222999.xyz/share/col/大海的海?token=aI3z76_rHkrLUkTyu7TgQ&target=mihomo"
-    interval: 86400
-    health-check:
-      enable: true          # ⚠️ mihomo 要求 health-check 必须有 enable 字段
-      url: https://www.gstatic.com/generate_204
-      interval: 300
+### 1.3 地区分组与测速
 
-proxy-groups:
-  - name: US美国
-    type: select            # select：首项“自动” + use 动态列全部节点，可手动锁任一
-    proxies:
-      - 自动-US            # 第 1 个 = 自动（url-test 自动测速）
-    use:
-      - ocean
-    filter: "^US|^Fast|^Balancer|^Netflix|^Dedicated|^X1"
-  - name: 自动-US
-    type: url-test          # 自动：检测时自动切到延迟最低的节点
-    url: https://cp.cloudflare.com/generate_204
-    interval: 300
-    tolerance: 50
-    use:
-      - ocean
-    filter: "^US|^Fast|^Balancer|^Netflix|^Dedicated|^X1"
-```
+地区组直接使用本次注入节点的准确名称，手动组首项为对应的自动组。
+无节点的地区不生成；未知地区独立分组；无 JP 节点时「日本网站」使用 `REJECT`。
+「全部节点」及其自动组使用 `include-all-proxies: true`。
 
-> 要点：`select` 组 + `use` 能动态列出全部该 provider 节点供手动选；
-> 同时 `proxies`列表里放进一个 `自动-XX`(url-test) 作为首项 = “自动选最低延迟”。
-> 用户行为：选「自动」→ 自动检测最低的节点；选手其它具体节点 → 固定用该节点。
-
----
-
-## 2. 配置位于 Sub-Store 的完整结构
-
-一段完整的 `file`（`mihomoConfig`, `sourceType:local`）`content` 示例结构：
+地区自动组继承「自动-全部节点」的测速参数。当前个人配置的要点如下：
 
 ```yaml
-# 全局
-mixed-port: 7890
-allow-lan: true
-mode: rule
-external-controller: 127.0.0.1:9090
-dns:
-  enable: true
-  enhanced-mode: fake-ip
-  nameserver:
-    - https://223.5.5.5/dns-query
-    - https://dns.alidns.com/dns-query
-
-# 分组
 proxy-groups:
-  - name: 默认节点
-    type: select
-    proxies: [全部节点, US美国, JP日本, HK香港, TW台湾, 新加坡, 国外AI, YouTube, ... , DIRECT]
   - name: 全部节点
     type: select
     proxies: [自动-全部节点]
-    use: [ocean]
+    include-all-proxies: true
+    url: https://cp.cloudflare.com/generate_204
+    interval: 0
   - name: 自动-全部节点
     type: url-test
-    use: [ocean]
-  - name: US美国
-    type: select
-    proxies: [自动-US美国]
-    use: [ocean]
-    filter: "^US|..."
-  - name: 自动-US美国
-    type: url-test
-    use: [ocean]
-    filter: "^US|..."
-  # ... JP / HK / TW / 新加坡 类推 ...
-  # 功能组：国外AI / YouTube / Pixiv / 游戏专用 / 其他外网 / 下载软件 / 国内网站 / 跟踪分析 / 广告过滤...
-
-# 节点 provider
-proxy-providers:
-  ocean: { ... }     # 见 1.3
-
-# 规则
-rule-providers:
-  applications: { type: http, format: text, behavior: classical, url: "..." }
-  ai: ...
-  adblockmihomo: ...
-  category-bank-jp: ...
-
-rules:
-  - ...(你想要的规则)...
+    include-all-proxies: true
+    url: https://cp.cloudflare.com/generate_204
+    interval: 180
+    timeout: 3000
+    tolerance: 0
+    lazy: false
+    expected-status: '204'
+    empty-fallback: REJECT
 ```
 
-之后把这段 `content` 通过 `PUT /api/files` 保存（type=`mihomoConfig`、sourceType=`local`），
-再挂 `process`（Add Proxies）即为完整可运行的分享配置。
+这只是分组片段，不能代替用户的完整配置。分组之间的引用、功能规则和 DNS 必须一并检查。
+地区手动测速 URL 与自动组一致，手动组 `interval: 0`，不重复启动定时检测。
+不再配置从同一组合重复下载节点的 HTTP `proxy-providers.ocean` 或 `use: [ocean]`。
+旧方案的独立缓存问题与自动选点说明见 [刷新手册](SHARE-REFRESH.md)。
 
----
+## 2. 准备创建请求
 
-## 3. 创建 / 更新 / 分享的 API 步骤
+文件名称使用任务指定的名称。以下仅展示请求结构；模板和脚本占位内容须替换为实际待验证内容。
+处理器引用的来源必须已存在，并属于本次任务范围。
 
-### 3.1 保存（创建 or 整体替换） — `PUT /api/files`
-
-```bash
-# 服务器上，content 为上述 yaml 串
-curl -X PUT http://127.0.0.1:3000/api/files \
-  -H 'Content-Type: application/json' \
-  -d "{\"type\":\"mihomoConfig\",\"sourceType\":\"local\",\"content\":$(python3 -c 'import json,urllib.request;content=open("/tmp/cf.yml").read();print(json.dumps(content))'),\"process\":[...]} }"
+```json
+{
+  "name": "完整配置示例",
+  "type": "mihomoConfig",
+  "sourceType": "local",
+  "content": "<完整 YAML 模板>",
+  "process": [
+    {
+      "type": "Add Proxies From Subscription Operator",
+      "args": {
+        "sourceType": "collection",
+        "sourceName": "大海的海",
+        "includeUnsupportedProxy": true,
+        "position": "replace"
+      }
+    },
+    {
+      "type": "Script Operator",
+      "args": {
+        "mode": "script",
+        "content": "<scripts/dynamic-region-groups.js 的全文>"
+      }
+    }
+  ]
+}
 ```
 
-> ⚠️ `PUT` 是**整体替换**一个数组。若一次只想建两个 file，放进同一个数组一次 `PUT`，否则会互相覆盖。
+只从会话已有授权凭据或凭据管理流程取得管理认证；不把明文凭据、完整私有节点或分享链接写入文档和日志。
 
-### 3.2 就创建一个分享 token
+## 3. 新建单个配置文件
 
-```bash
-# POST /api/token  (payload 必须包在 "payload" 字段里)
-curl -X POST http://127.0.0.1:3000/api/token \
-  -H 'Content-Type: application/json' \
-  -d '{"payload":{"type":"file","name":"Clash-Full"}}'
-# → {"status":"success","data":{"token":"..."}}
-```
+1. `GET /api/files` 检查同名文件。已存在时转第 5 节按任务要求更新，不重复创建，也不擅自改名。
+2. 准备第 2 节的完整对象，通过 `POST /api/files` 创建一个文件。确认响应 `status: "success"`。
+3. 用 `GET /api/wholeFile/:name` 回读原始文件，核对名称、类型、`sourceType`、模板和处理器。
+   `GET /api/file/:name` 是生成后的内容，不能代替原始对象回读。
+4. 将保存的完整对象交给 `POST /api/preview/file`，检查 `data.processed` 是非空 YAML，
+   节点与启用来源一致，代理组引用有效，分流规则及 DNS 符合要求。
+5. 用目标版本 Mihomo 校验生成配置；若任务需要确认节点连通性，再用已有测试工具或隔离实例做实际请求测试。
+   配置校验与解析成功不等于节点已连通，检测失败或未完成的项目应如实报告。
+6. **保存成功、检测正常后结束。** 汇报文件名、节点 / 分组数量与实际完成的检测，不创建分享 token。
 
-### 3.3 公开分享链接（公网）
+## 4. 新建多个配置文件
 
-分享 URL 形态：`/share/file/{name}?token={token}`，公网主页：
-```
-https://sub-store.0222999.xyz/share/file/Clash-Full?token=<TOKEN>
-```
-- token 可选：`?token=` 用 token 解析 SNI（age/access 加密/访问限制）。
-- **删除旧 token**：`DELETE /api/token/{token}?type=file&name=<name>`
-- 文件改名后**旧 token 失效**，需重建 token。
+1. 整理本次文件名称与用途，检查批次内重名及与已有文件重名的情况。
+2. 对每个文件分别执行第 3 节：逐个 `POST /api/files`，逐个回读、预览并校验。
+   每次 POST 是一个对象；多个文件不通过一次全量替换来追加。
+3. 某个文件失败时只处理该文件，保留已经成功的文件，不删除后重建整批。
+   请求超时或结果不明时先回读核对，再决定是否重试。
+4. **所有文件创建成功、逐个检测正常后结束。** 汇报逐项结果；失败或未完成项不能记为正常。
+   不为每个文件或整批自动生成分享链接，也不自动导入客户端。
 
----
+`PUT /api/files` 会整体替换文件列表，不用于上述单个或多个文件的新建、追加和普通更新流程。
 
-## 4. 坑与注意（实测踩过）
+## 5. 更新已有文件
 
-1. **proxy-group 不能用 `include:`（非 mihomo 标准）**必现未定；Use `use`+`filter`。
-2. **mihomo 要求任何 proxy-group 必须有 `proxies` 或 `use`**——只用 `include` 不配 `proxies` 会报
-   `Use 'proxies' missing configuration`。
-3. **`proxy-providers.health-check` 必须带 `enable: true`**，否则报
-   `'health-check' has unset fields: enable`。
-4. **节点名**：collection 中注入的节点名不带 emoji/后缀（原 Clash `🇺🇸US-D1-1（GLaDOS）`），用
-   `filter` / regex 匹配。地区判断靠**节点名前缀**（`US/JP/TW/SG/Fast/Balancer`）。
-5. **`filter` 作用于 `use` 的 provider**，不能单独用于空 `proxies` 的组。
-6. **`select` 组 = 手动组；`url-test` 组 = 自动组**。用“第1个放 url-test 自动，后面对具体的节点”=
-   让每个分组既能自动最低延迟、又能手动锁定。
-7. **REALITY VLESS 必须 `mihomo` target**；旧 Clash（Premium）不支持。
-8. **token 绑定 type+name**，改名/删除文件后需重建 token，否则分享失效。
-9. **勿用 `url`（远程拉取）**注入本地单节点内容，本地节点用 `content`。
+1. 用 `GET /api/wholeFile/:name` 回读，必要的备份放在仓库外私有目录，保留已有未涉及的字段。
+2. 修改前再次核对原文件没有并发变化；只通过 `PATCH /api/file/:name` 提交本次变更。
+   当前 `Clash-Full` 的模板或脚本维护通常只改 `content` 和 `process`。
+3. 回读并预览，检查节点来源、分组、规则及任务要求的检测结果。失败时仅修复或恢复本次修改。
+4. **更新、检测通过后结束，保留原分享 token。** 不把更新内容视作新建分享的理由。
 
----
+只有任务明确要求当前客户端同步生效时，才按 [刷新手册](SHARE-REFRESH.md) 使用客户端原有链接刷新。
+不为了取得验收入口创建新分享；管理预览与带认证的下载接口可以完成新文件的检查。
 
-## 5. 已知的良好实践
+## 6. 独立的分享需求（默认不执行）
 
-- 每个地区一组 `select`（可手动选）+ 一个 `自动-{地区}` `url-test`（自动）。
-- 「全部节点」同理 `select(自动+全部use)`。
-- 规则网只用**功能组名**（默认节点/下载软件/日本网站/国外AI/YouTube/游戏专用/跟踪分析/广告过滤/国内网站），
-  这样增量新增节点不需改 rules。
-- `filter` 正则随节点命名调整（当前 GLaDOS 节点前缀 `US/JP/TW/SG/Fast/Balancer/Netflix/Dedicated/X1`）。
+本节不属于第 3、4、5 节的自动后续步骤。只有用户明确要求分享链接或独立的新链接时才执行。
+
+1. 查询 `GET /api/tokens?type=file&name=<编码后的文件名>`，优先复用资源和访问条件符合任务的已有分享。
+2. 只有没有适用分享，或用户明确要求独立新链接时，才调用 `POST /api/token`，
+   请求中的 `payload` 包含 `type: "file"` 与实际文件名。
+3. 分享路径为 `/share/file/<编码后的文件名>?token=<分享令牌>`。交付与使用须符合本次分享需求，
+   不将真实 token 或完整私有链接写入仓库、调试日志或通用操作手册。
+
+token 绑定资源的类型与名称。更新同名文件内容继续使用原 token；改名或删除会使旧链接失效。
+只有任务仍要求分享时才处理改名后的链接。发现多余分享记录时，不因修改手册或导入订阅而自动删除它们。
+
+## 7. 常见问题与新增来源
+
+- 新增来源默认只执行创建与检测。明确要求加入「大海的海」时，按 [订阅手册第 4 节](SUB-IMPORT.md)
+  合并组合成员，保留其它成员与启停状态，不顺带创建 file 或分享。
+- 当前完整配置从组合直接注入节点，再运行地区脚本。已有分享再次生成时使用更新后的节点，
+  无须维护 HTTP `ocean` provider 的第二条分享链接或额外 token。
+- 地区识别与分组生成使用当前脚本，不手写固定国家列表，也不把 Fast / Balancer 等未知名称猜成美国。
+- `include` 不是有效的 Mihomo 代理组字段；不要用它替代 `proxies` 或合法的 `include-all-proxies`。
+- 手动组为 `select`，自动组为 `url-test`；选具体节点时保持手动选择，不应期待它自动切换。
+- REALITY 使用 `mihomo` / Clash Meta 目标；本地节点 URI 放 `content`，远程订阅地址放 `url`。

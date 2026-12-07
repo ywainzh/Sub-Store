@@ -40,6 +40,7 @@ export default {
     singleSub: "Single",
     collectionSub: "Collection",
     file: "File",
+    config: "Config",
     share: "Share",
     unknownType: "Unknown Type",
     unknownSource: "Unknown Source",
@@ -1403,6 +1404,22 @@ export default {
       secretTips:
         "Supports age X25519 and MLKEM768-X25519 keys. Generated secret keys are shown only in this dialog; save them before closing it.",
     },
+  },
+  cardActions: {
+    copy: "Copy Link",
+    copyShare: "Copy Share",
+    copied: "Copied",
+    createShare: "Create Share",
+    edit: "Edit",
+    preview: "Preview",
+    refresh: "Refresh",
+    delete: "Delete",
+  },
+  themePresets: {
+    title: "Modern Color Presets",
+    subtitle: "Tap to switch light or dark palette",
+    day: "Light",
+    night: "Dark",
   },
   magicPath: {
     title: "Backend Connection Configuration",

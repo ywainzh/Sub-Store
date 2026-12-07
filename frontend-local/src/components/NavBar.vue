@@ -462,6 +462,10 @@ const refresh = async () => {
   z-index: 20;
   @include centered-fixed-container;
 
+  @media screen and (min-width: 768px) {
+    top: 8px;
+  }
+
   &.is-logs-overlay-open {
     z-index: 1004;
   }
@@ -471,13 +475,14 @@ const refresh = async () => {
       padding-top: v-bind(navBartop);
       height: v-bind(navBarHeight);
       top: 0;
-      box-shadow: none;
+      box-shadow: var(--nav-shadow);
       backdrop-filter: blur(var(--nav-bar-blur));
       -webkit-backdrop-filter: blur(var(--nav-bar-blur));
       background: var(--nav-bar-color);
-      border-bottom: var(--divider-color) solid 1px;
+      border-bottom: 1px solid var(--card-border-color);
       @media screen and (min-width: 768px) {
-        border-radius: var(--item-card-radios);
+        border: 1px solid var(--card-border-color);
+        border-radius: 16px;
         overflow: hidden;
       }
       .nut-navbar__title {
@@ -497,9 +502,9 @@ const refresh = async () => {
 
         .title {
           min-width: 20px;
-          font-size: 18px;
+          font-size: 16.5px;
           font-weight: 600;
-          // line-height: 100%;
+          letter-spacing: -0.015em;
           color: var(--primary-text-color);
           display: nowrap;
           -webkit-box-orient: vertical;
@@ -520,6 +525,7 @@ const refresh = async () => {
         padding: 0;
         margin: 0;
         border: 0;
+        border-radius: 9px;
         background: transparent;
         color: var(--icon-nav-bar-right);
         cursor: pointer;
@@ -528,14 +534,21 @@ const refresh = async () => {
         display: inline-flex;
         align-items: center;
         justify-content: center;
+        transition: background-color 0.16s ease, color 0.16s ease;
+
+        &:hover:not(:disabled) {
+          background: var(--surface-subtle);
+          color: var(--primary-color);
+        }
 
         &:disabled {
           cursor: not-allowed;
-          opacity: 0.5;
+          opacity: 0.45;
         }
 
-        &:focus {
-          outline: none;
+        &:focus-visible {
+          outline: 2px solid var(--primary-color);
+          outline-offset: 2px;
         }
 
         .navBar-right-icon {
@@ -547,10 +560,6 @@ const refresh = async () => {
           display: inline-flex;
           align-items: center;
           justify-content: center;
-
-          // &.navBar-right-icon--simple {
-          //   transform: translateX(1px);
-          // }
 
           :deep(svg) {
             width: 14px;
@@ -568,6 +577,7 @@ const refresh = async () => {
           box-sizing: border-box;
           padding: 0;
           border: 0;
+          border-radius: 9px;
           margin: 0;
           background: transparent;
           transform: translateY(-50%);
@@ -578,6 +588,17 @@ const refresh = async () => {
           cursor: pointer;
           pointer-events: auto;
           z-index: 3;
+          transition: background-color 0.16s ease, color 0.16s ease;
+
+          &:hover {
+            background: var(--surface-subtle);
+            color: var(--primary-color);
+          }
+
+          &:focus-visible {
+            outline: 2px solid var(--primary-color);
+            outline-offset: 2px;
+          }
 
           .icon {
             pointer-events: none;
@@ -588,6 +609,7 @@ const refresh = async () => {
 
           &.is-active {
             color: var(--primary-color);
+            background: var(--primary-soft-bg);
           }
         }
 
@@ -614,16 +636,17 @@ const refresh = async () => {
       .nav-search-input {
         width: 100%;
         min-width: 0;
-        height: 32px;
+        height: 34px;
         box-sizing: border-box;
-        border: 1px solid var(--divider-color);
-        border-radius: var(--item-card-radios);
-        background: var(--card-color);
+        border: 1px solid var(--card-border-color);
+        border-radius: 999px;
+        background: var(--surface-subtle);
         color: var(--primary-text-color);
-        padding: 0 30px 0 10px;
-        font-size: 14px;
-        line-height: 32px;
+        padding: 0 32px 0 14px;
+        font-size: 13.5px;
+        line-height: 34px;
         outline: none;
+        transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
 
         &::placeholder {
           color: var(--comment-text-color);
@@ -637,7 +660,9 @@ const refresh = async () => {
         }
 
         &:focus {
+          background: var(--card-color);
           border-color: var(--primary-color);
+          box-shadow: 0 0 0 3px var(--primary-soft-bg);
         }
       }
 

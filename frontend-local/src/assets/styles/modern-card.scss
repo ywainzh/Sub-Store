@@ -1,0 +1,522 @@
+// 现代订阅 / 文件 / 分享卡片统一设计系统
+@keyframes card-icon-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.modern-card {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  border-radius: var(--item-card-radios);
+  border: 1px solid var(--card-border-color);
+  background: var(--card-color);
+  box-shadow: var(--card-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  line-height: 1.45;
+  transition:
+    border-color 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.18s ease;
+
+  &:hover:not(.disabled) {
+    border-color: var(--card-border-hover);
+    box-shadow: var(--card-shadow-hover);
+  }
+
+  &.disabled {
+    cursor: default;
+  }
+
+  &.is-paused {
+    .modern-card__avatar {
+      opacity: 0.72;
+    }
+    .modern-card__title {
+      opacity: 0.84;
+    }
+  }
+
+  &__body {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  &__avatar {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 1px;
+    border-radius: 12px;
+    transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+
+    &:hover {
+      transform: scale(1.03);
+    }
+
+    :deep(.nut-avatar) {
+      flex-shrink: 0;
+      width: 44px;
+      height: 44px;
+      margin: 0;
+      border-radius: 11px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--divider-color);
+      overflow: hidden;
+
+      img {
+        width: 100%;
+        height: 100%;
+        object-fit: var(--icon-fit, cover);
+        border-radius: 10px;
+      }
+    }
+  }
+
+  &__customer-icon {
+    :deep(img) {
+      opacity: 0.88;
+      filter: brightness(var(--img-brightness));
+    }
+  }
+
+  &__main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+    min-height: 24px;
+  }
+
+  &__title {
+    margin: 0;
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+    color: var(--primary-text-color);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__status {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  &__badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    background: var(--surface-subtle);
+    color: var(--second-text-color);
+
+    &--dot::before {
+      content: "";
+      width: 5.5px;
+      height: 5.5px;
+      border-radius: 50%;
+      background: currentColor;
+      flex-shrink: 0;
+    }
+
+    &--success {
+      color: var(--succeed-color, #10b981);
+      background: var(--succeed-soft-bg, rgba(16, 185, 129, 0.12));
+    }
+
+    &--primary {
+      color: var(--primary-color);
+      background: var(--primary-soft-bg);
+    }
+
+    &--danger {
+      color: var(--danger-color, #ef4444);
+      background: var(--danger-soft-bg, rgba(239, 68, 68, 0.11));
+    }
+
+    &--muted {
+      color: var(--comment-text-color);
+      background: var(--surface-subtle);
+    }
+  }
+
+  &__badge-sub {
+    opacity: 0.78;
+    font-weight: 500;
+  }
+
+  &__tags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    margin-top: 6px;
+  }
+
+  &__tag {
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding: 0 7px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1;
+    background: var(--primary-soft-bg);
+    color: var(--primary-color);
+    white-space: nowrap;
+  }
+
+  &__meta {
+    margin-top: 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  &__line {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--comment-text-color);
+    font-variant-numeric: tabular-nums;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    word-break: break-word;
+
+    &--single {
+      -webkit-line-clamp: 1;
+      line-clamp: 1;
+    }
+
+    &--subtle {
+      font-size: 12px;
+      opacity: 0.9;
+    }
+  }
+
+  &__progress {
+    margin-top: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  &__progress-track {
+    flex: 1;
+    height: 5px;
+    border-radius: 999px;
+    background: var(--surface-subtle);
+    overflow: hidden;
+  }
+
+  &__progress-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--primary-color) 0%, var(--primary-color-end) 100%);
+    transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  &__progress-pct {
+    flex-shrink: 0;
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--second-text-color);
+  }
+
+  // 现代卡片底部按钮操作栏
+  &__footer {
+    margin-top: auto;
+    padding-top: 10px;
+    border-top: 1px solid var(--divider-color);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  &__pills {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  &__tools {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+}
+
+// 现代胶囊 / 轻拟物操作按钮
+.card-btn {
+  height: 30px;
+  padding: 0 10.5px;
+  margin: 0;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5.5px;
+  white-space: nowrap;
+  -webkit-user-select: none;
+  user-select: none;
+  transition:
+    background-color 0.16s ease,
+    background-image 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    box-shadow 0.16s ease,
+    transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+
+  svg {
+    width: 12.5px;
+    height: 12.5px;
+    flex-shrink: 0;
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.45;
+  }
+
+  // 主操作按钮（复制）：静息清透柔和，悬停唤醒品牌渐变，点击变翠绿已复制态
+  &--primary {
+    font-weight: 600;
+    background: var(--primary-soft-bg);
+    color: var(--primary-color);
+    border-color: transparent;
+
+    &:hover:not(:disabled):not(.is-copied) {
+      background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-color-end) 100%);
+      color: #ffffff;
+      box-shadow: 0 3px 10px var(--primary-soft-bg-hover);
+    }
+
+    &.is-copied {
+      background: var(--succeed-soft-bg, rgba(16, 185, 129, 0.14));
+      color: var(--succeed-color, #10b981);
+    }
+  }
+
+  // 次级胶囊按钮（分享 / 编辑 / 源配置）
+  &--secondary {
+    background: var(--surface-subtle);
+    color: var(--second-text-color);
+    border-color: var(--divider-color);
+
+    &:hover:not(:disabled) {
+      background: var(--surface-hover);
+      border-color: var(--card-border-hover);
+      color: var(--primary-text-color);
+    }
+  }
+
+  &--compact {
+    height: 27px;
+    padding: 0 9px;
+    font-size: 12px;
+    border-radius: 7px;
+
+    svg {
+      width: 11.5px;
+      height: 11.5px;
+    }
+  }
+}
+
+// 右侧工具图标按钮（刷新 / 预览 / 删除）
+.card-tool-btn {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  margin: 0;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--comment-text-color);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    transform 0.12s ease;
+
+  svg {
+    width: 13.5px;
+    height: 13.5px;
+  }
+
+  &:hover:not(:disabled) {
+    background: var(--surface-subtle);
+    border-color: var(--divider-color);
+    color: var(--primary-color);
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.95);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+
+  &.is-spinning {
+    color: var(--primary-color);
+    background: var(--primary-soft-bg);
+
+    svg {
+      animation: card-icon-spin 0.8s linear infinite;
+    }
+  }
+
+  &--danger {
+    &:hover:not(:disabled),
+    &:focus-visible:not(:disabled) {
+      background: var(--danger-soft-bg, rgba(239, 68, 68, 0.11));
+      border-color: transparent;
+      color: var(--danger-color, #ef4444);
+    }
+  }
+
+  &--compact {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+// 双列微调
+.modern-card.is-dual-column {
+  .modern-card__avatar :deep(.nut-avatar) {
+    width: 40px;
+    height: 40px;
+  }
+
+  .modern-card__title {
+    font-size: 14.5px;
+  }
+
+  .modern-card__line {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+}
+
+// 简洁模式（紧凑单栏视图）
+.modern-card.is-simple {
+  gap: 0;
+
+  .modern-card__body {
+    align-items: center;
+    gap: 10px;
+  }
+
+  .modern-card__avatar {
+    margin-top: 0;
+
+    :deep(.nut-avatar) {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+
+      img {
+        border-radius: 8px;
+      }
+    }
+  }
+
+  .modern-card__meta {
+    margin-top: 2px;
+  }
+
+  .modern-card__simple-actions {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modern-card,
+  .modern-card__avatar,
+  .modern-card__progress-fill,
+  .card-btn,
+  .card-tool-btn {
+    transition: none;
+  }
+
+  .card-tool-btn.is-spinning svg {
+    animation: none;
+  }
+}

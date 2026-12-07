@@ -1,4 +1,5 @@
 import { useSubsApi } from '@/api/subs';
+import { hasValidResourceName, isValidResourceName } from '@/utils/resourceName';
 import { useFilesApi } from '@/api/files';
 import { useShareApi } from '@/api/share';
 import i18n from '@/locales';
@@ -352,23 +353,27 @@ export const useSubsStore = defineStore('subsStore', {
         runFrontendRequestTask(async () => {
           const res = await subsApi.getSubs();
           if ('data' in res.data) {
-            this.subs = res.data.data.map(i => {
-              if (!Array.isArray(i.tag)) {
-                i.tag = []
-              }
-              return i
-            });
+            this.subs = (Array.isArray(res.data.data) ? res.data.data : [])
+              .filter(hasValidResourceName)
+              .map(i => {
+                if (!Array.isArray(i.tag)) {
+                  i.tag = []
+                }
+                return i
+              });
           }
         }, 'subs.getSubs'),
         runFrontendRequestTask(async () => {
           const res = await subsApi.getCollections();
           if ('data' in res.data) {
-            this.collections = res.data.data.map(i => {
-              if (!Array.isArray(i.tag)) {
-                i.tag = []
-              }
-              return i
-            });
+            this.collections = (Array.isArray(res.data.data) ? res.data.data : [])
+              .filter(hasValidResourceName)
+              .map(i => {
+                if (!Array.isArray(i.tag)) {
+                  i.tag = []
+                }
+                return i
+              });
           }
         }, 'subs.getCollections'),
         runFrontendRequestTask(async () => {
@@ -559,6 +564,7 @@ export const useSubsStore = defineStore('subsStore', {
       name: string,
       isShowNotify: boolean = true,
     ) {
+      if (!isValidResourceName(name)) return false;
       try {
         const { showNotify } = useAppNotifyStore();
 

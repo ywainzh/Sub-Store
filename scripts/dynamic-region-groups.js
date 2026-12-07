@@ -124,7 +124,12 @@ function main(config) {
         regionNames.push(name);
         regionGroups.push(
             { ...autoOptions, name: automatic, type: 'url-test', proxies: [...proxies], icon },
-            { name, type: 'select', proxies: [automatic, ...proxies], icon },
+            {
+                name, type: 'select', proxies: [automatic, ...proxies], icon,
+                // Mihomo keeps delay history per URL. Give the manual selector
+                // the same URL as its automatic child, without a second timer.
+                url: autoTemplate.url, interval: 0,
+            },
         );
     }
 

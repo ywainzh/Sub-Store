@@ -1,52 +1,64 @@
 export default {
   meta: {
-    name: '基础日间',
-    author: 'DesnLee',
+    name: '清透冰蓝',
+    author: 'Sub-Store Modern',
     label: 'light',
     extend: '',
   },
   colors: {
-    // 全局高亮色
-    'primary-color': '#478EF2',
-    'primary-color-end': '#496AF2',
-    'second-color': '#FA6419',
-    'third-color': '#0ED57D',
+    // 核心品牌色（清透天蓝 → 柔雾蓝紫）
+    'primary-color': '#3B82F6',
+    'primary-color-end': '#6366F1',
+    'primary-soft-bg': 'rgba(59, 130, 246, 0.10)',
+    'primary-soft-bg-hover': 'rgba(59, 130, 246, 0.16)',
+    'second-color': '#7C8CF8',
+    'third-color': '#10B981',
 
-    'danger-color': '#E56459',
-    'succeed-color': '#0ED57D',
+    'danger-color': '#EF4444',
+    'danger-soft-bg': 'rgba(239, 68, 68, 0.10)',
+    'succeed-color': '#10B981',
+    'succeed-soft-bg': 'rgba(16, 185, 129, 0.11)',
+    'warning-color': '#F59E0B',
 
-    // icon色
-    'icon-nav-bar-right': '#606266',
-    'unimportant-icon-color': '#00000034',
+    // 图标色
+    'icon-nav-bar-right': '#475569',
+    'unimportant-icon-color': '#94A3B8',
 
-    // 组件色
-    'status-bar-background-color': '#F4F4F4BB',
-    'background-color': '#F4F4F4',
-    'nav-bar-color': '#F4F4F4BB',
-    'tab-bar-color': '#F4F4F4BB',
-    'popup-color': '#F4F4F4',
-    'divider-color': '#00000006',
-    'card-color': '#FAFAFA',
-    'dialog-color': '#F8F8F8',
-    'switch-close-background-color': '#00000012',
-    'switch-active-background-color': '#478EF2',
-    'compare-item-background-color': '#EEEEEE',
-    'picker-mask-near-color': '#F4F4F448',
-    'picker-mask-far-color': '#F4F4F4',
+    // 画布与表面色
+    'status-bar-background-color': '#F3F7FD',
+    'background-color': '#F3F7FD',
+    'surface-subtle': '#EBF2FC',
+    'surface-hover': '#E5EFFC',
+    'nav-bar-color': 'rgba(255, 255, 255, 0.84)',
+    'tab-bar-color': 'rgba(255, 255, 255, 0.88)',
+    'popup-color': '#FFFFFF',
+    'divider-color': '#E6EEF8',
+    'card-border-color': '#E2EBF6',
+    'card-border-hover': '#BDD5FB',
+    'card-color': '#FFFFFF',
+    'dialog-color': '#FFFFFF',
+    'card-shadow': '0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 20px rgba(59, 130, 246, 0.045)',
+    'card-shadow-hover': '0 4px 12px rgba(15, 23, 42, 0.06), 0 12px 28px rgba(59, 130, 246, 0.10)',
+    'nav-shadow': '0 2px 12px rgba(15, 23, 42, 0.05)',
+    'switch-close-background-color': '#CBD5E1',
+    'switch-active-background-color': '#3B82F6',
+    'compare-item-background-color': '#F1F6FC',
+    'picker-mask-near-color': 'rgba(255, 255, 255, 0.45)',
+    'picker-mask-far-color': '#FFFFFF',
 
-    // 文字色
-    'primary-text-color': '#303133',
-    'second-text-color': '#606266',
-    'comment-text-color': '#909399',
-    'lowest-text-color': '#c0c4cc',
+    // 文字色（确保 ≥ 4.5:1 对比度）
+    'primary-text-color': '#0F172A',
+    'second-text-color': '#334155',
+    'comment-text-color': '#64748B',
+    'lowest-text-color': '#94A3B8',
 
     // 其他
-    'img-brightness': '0',
-    'nav-bar-blur': '16px',
-    'tab-bar-blur': '16px',
+    'img-brightness': '1',
+    'nav-bar-blur': '18px',
+    'tab-bar-blur': '18px',
     'sticky-title-blur': '16px',
 
-    'compare-tag-text-color': '#707277',
-    'compare-tag-background-color': '#c0c4cc',
+    'compare-tag-text-color': '#3B82F6',
+    'compare-tag-background-color': 'rgba(59, 130, 246, 0.12)',
   },
 };
