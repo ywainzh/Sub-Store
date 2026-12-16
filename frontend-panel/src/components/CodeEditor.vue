@@ -1,5 +1,5 @@
 <template>
-  <div ref="containerRef" class="cm-host slot overflow-hidden" :style="{ minHeight }"></div>
+  <div ref="containerRef" class="cm-host slot overflow-hidden" :style="{ minHeight, '--cm-max-height': maxHeight }"></div>
 </template>
 
 <script setup lang="ts">
@@ -17,11 +17,13 @@ const props = withDefaults(
     lang?: 'yaml' | 'json' | 'js' | 'text';
     readonly?: boolean;
     minHeight?: string;
+    maxHeight?: string;
   }>(),
   {
     lang: 'text',
     readonly: false,
     minHeight: '360px',
+    maxHeight: '68vh',
   },
 );
 
@@ -53,7 +55,7 @@ const panelTheme = EditorView.theme(
     '.cm-scroller': {
       overflow: 'auto',
       minHeight: 'inherit',
-      maxHeight: '68vh',
+      maxHeight: 'var(--cm-max-height, 68vh)',
     },
     '.cm-gutters': {
       backgroundColor: '#0B1120',

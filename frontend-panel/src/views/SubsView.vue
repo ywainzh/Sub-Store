@@ -17,39 +17,21 @@
       </RouterLink>
     </Teleport>
 
-    <!-- Unified Toolbar -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-      <div class="toolbar-group self-start">
-        <button
-          v-for="tab in filterTabs"
-          :key="tab.value"
-          type="button"
-          class="px-3 py-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer"
-          :class="
-            activeFilter === tab.value
-              ? 'bg-[#172137] text-slate-100'
-              : 'text-slate-400 hover:text-slate-200'
-          "
-          @click="activeFilter = tab.value"
-        >
-          <span>{{ tab.label }}</span>
-          <span class="font-mono-num text-[11px] opacity-70">{{ tab.count }}</span>
-        </button>
-      </div>
-
-      <div class="flex items-center gap-2.5">
-        <div class="relative flex-1 sm:w-60 sm:flex-none">
-          <Search class="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            v-model.trim="keyword"
-            type="text"
-            placeholder="搜索订阅…"
-            class="field-input pl-8 py-1.5 text-xs"
-          />
-        </div>
-        <ViewModeToggle v-model="viewMode" />
-      </div>
-    </div>
+    <!-- Unified Filter Bar -->
+    <ResourceFilterBar
+      :tabs="filterTabs"
+      :active-tab="activeFilter"
+      :search="keyword"
+      search-placeholder="搜索订阅…"
+      :view-mode="viewMode"
+      facet-label="状态"
+      :facet-value="statusFilter"
+      :facet-options="statusFacetOptions"
+      @update:active-tab="activeFilter = $event as 'all' | 'col' | 'sub'"
+      @update:search="keyword = $event"
+      @update:view-mode="viewMode = $event"
+      @update:facet-value="statusFilter = $event as 'all' | 'enabled' | 'disabled'"
+    />
 
     <!-- Loading -->
     <div
@@ -721,7 +703,6 @@ import {
   Plus,
   RefreshCw,
   Rss,
-  Search,
   Server,
   Share2,
   Trash2,
@@ -738,7 +719,7 @@ import {
   statusReasonLabel,
 } from '@/utils/format';
 import { isShareActive } from '@/utils/share';
-import ViewModeToggle from '@/components/ViewModeToggle.vue';
+import ResourceFilterBar from '@/components/ResourceFilterBar.vue';
 import NodePreviewDrawer from '@/components/NodePreviewDrawer.vue';
 import CreateShareModal from '@/components/CreateShareModal.vue';
 import ShareDetailDrawer from '@/components/ShareDetailDrawer.vue';
@@ -751,6 +732,7 @@ const app = useAppStore();
 const toast = useToastStore();
 
 const activeFilter = ref<'all' | 'col' | 'sub'>('all');
+const statusFilter = ref<'all' | 'enabled' | 'disabled'>('all');
 const keyword = ref('');
 const viewMode = ref<'card' | 'table'>(
   localStorage.getItem(VIEW_MODE_KEY) === 'table' ? 'table' : 'card',
@@ -796,13 +778,22 @@ const filterTabs = computed(() => [
   { value: 'sub' as const, label: '单条订阅', count: app.subs.length },
 ]);
 
+const statusFacetOptions = [
+  { value: 'all', label: '全部', dotClass: 'bg-slate-400' },
+  { value: 'enabled', label: '已启用', dotClass: 'bg-emerald-400' },
+  { value: 'disabled', label: '已停用', dotClass: 'bg-slate-500' },
+];
+
 const showCollections = computed(() => activeFilter.value === 'all' || activeFilter.value === 'col');
 const showSubs = computed(() => activeFilter.value === 'all' || activeFilter.value === 'sub');
 
 const filteredCollections = computed(() => {
   const q = keyword.value.toLowerCase();
-  if (!q) return app.collections;
   return app.collections.filter((c) => {
+    const enabled = c.enabled !== false;
+    if (statusFilter.value === 'enabled' && !enabled) return false;
+    if (statusFilter.value === 'disabled' && enabled) return false;
+    if (!q) return true;
     return (
       c.name.toLowerCase().includes(q) ||
       displayNameOf(c).toLowerCase().includes(q) ||
@@ -814,8 +805,11 @@ const filteredCollections = computed(() => {
 
 const filteredSubs = computed(() => {
   const q = keyword.value.toLowerCase();
-  if (!q) return app.subs;
   return app.subs.filter((s) => {
+    const enabled = s.enabled !== false;
+    if (statusFilter.value === 'enabled' && !enabled) return false;
+    if (statusFilter.value === 'disabled' && enabled) return false;
+    if (!q) return true;
     return (
       s.name.toLowerCase().includes(q) ||
       displayNameOf(s).toLowerCase().includes(q) ||

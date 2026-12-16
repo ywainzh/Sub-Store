@@ -8,62 +8,21 @@
       </button>
     </Teleport>
 
-    <!-- Unified Toolbar -->
-    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-      <div class="flex flex-wrap items-center gap-2">
-        <!-- Resource Type Filter -->
-        <div class="toolbar-group">
-          <button
-            v-for="tab in typeTabs"
-            :key="tab.value"
-            type="button"
-            class="px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer"
-            :class="
-              typeFilter === tab.value
-                ? 'bg-[#172137] text-slate-100'
-                : 'text-slate-400 hover:text-slate-200'
-            "
-            @click="typeFilter = tab.value"
-          >
-            <span>{{ tab.label }}</span>
-            <span class="font-mono-num text-[11px] opacity-70">{{ tab.count }}</span>
-          </button>
-        </div>
-
-        <!-- Status Filter -->
-        <div class="toolbar-group">
-          <button
-            v-for="st in statusTabs"
-            :key="st.value"
-            type="button"
-            class="px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer"
-            :class="
-              statusFilter === st.value
-                ? 'bg-[#172137] text-slate-100'
-                : 'text-slate-400 hover:text-slate-200'
-            "
-            @click="statusFilter = st.value"
-          >
-            {{ st.label }}
-          </button>
-        </div>
-      </div>
-
-      <div class="flex items-center gap-2.5">
-        <!-- Search -->
-        <div class="relative flex-1 sm:w-60 sm:flex-none">
-          <Search class="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            v-model.trim="keyword"
-            type="text"
-            placeholder="搜索名称、备注或 Token…"
-            class="field-input pl-8 py-1.5 text-xs"
-          />
-        </div>
-
-        <ViewModeToggle v-model="viewMode" />
-      </div>
-    </div>
+    <!-- Unified Filter Bar -->
+    <ResourceFilterBar
+      :tabs="typeTabs"
+      :active-tab="typeFilter"
+      :search="keyword"
+      search-placeholder="搜索名称、备注或 Token…"
+      :view-mode="viewMode"
+      facet-label="状态"
+      :facet-value="statusFilter"
+      :facet-options="statusTabs"
+      @update:active-tab="typeFilter = $event as 'all' | ShareResourceType"
+      @update:search="keyword = $event"
+      @update:view-mode="viewMode = $event"
+      @update:facet-value="statusFilter = $event as 'all' | 'active' | 'expired'"
+    />
 
     <!-- Loading -->
     <div
@@ -364,7 +323,6 @@ import {
   Plus,
   QrCode,
   Rss,
-  Search,
   Share2,
   Trash2,
 } from 'lucide-vue-next';
@@ -374,7 +332,7 @@ import { useAppStore } from '@/stores/app';
 import { useToastStore } from '@/stores/toast';
 import { copyToClipboard, formatDate } from '@/utils/format';
 import { buildShareUrl, isShareActive, shareTypeLabel, shareValidityText } from '@/utils/share';
-import ViewModeToggle from '@/components/ViewModeToggle.vue';
+import ResourceFilterBar from '@/components/ResourceFilterBar.vue';
 import CreateShareModal from '@/components/CreateShareModal.vue';
 import ShareDetailDrawer from '@/components/ShareDetailDrawer.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
@@ -410,9 +368,9 @@ const typeTabs = computed(() => [
 ]);
 
 const statusTabs = [
-  { value: 'all' as const, label: '全部' },
-  { value: 'active' as const, label: '有效' },
-  { value: 'expired' as const, label: '已失效' },
+  { value: 'all', label: '全部', dotClass: 'bg-slate-400' },
+  { value: 'active', label: '有效', dotClass: 'bg-emerald-400' },
+  { value: 'expired', label: '已失效', dotClass: 'bg-rose-400' },
 ];
 
 const hasActiveFilters = computed(

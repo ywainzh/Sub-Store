@@ -2,6 +2,10 @@
   <div class="max-w-4xl mx-auto space-y-5">
     <!-- Topbar Actions -->
     <Teleport defer to="#topbar-actions">
+      <RouterLink to="/subs" class="btn btn-secondary btn-sm">
+        <ArrowLeft class="w-3.5 h-3.5" />
+        <span>返回</span>
+      </RouterLink>
       <button
         type="button"
         class="btn btn-secondary btn-sm"
@@ -377,8 +381,9 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 import {
+  ArrowLeft,
   Check,
   ChevronDown,
   ChevronLeft,

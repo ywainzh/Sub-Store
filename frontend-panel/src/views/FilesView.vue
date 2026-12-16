@@ -8,39 +8,17 @@
       </RouterLink>
     </Teleport>
 
-    <!-- Unified Toolbar -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-      <div class="toolbar-group self-start">
-        <button
-          v-for="tab in filterTabs"
-          :key="tab.value"
-          type="button"
-          class="px-3 py-1.5 rounded-md text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer"
-          :class="
-            typeFilter === tab.value
-              ? 'bg-[#172137] text-slate-100'
-              : 'text-slate-400 hover:text-slate-200'
-          "
-          @click="typeFilter = tab.value"
-        >
-          <span>{{ tab.label }}</span>
-          <span class="font-mono-num text-[11px] opacity-70">{{ tab.count }}</span>
-        </button>
-      </div>
-
-      <div class="flex items-center gap-2.5">
-        <div class="relative flex-1 sm:w-60 sm:flex-none">
-          <Search class="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            v-model.trim="keyword"
-            type="text"
-            placeholder="搜索文件…"
-            class="field-input pl-8 py-1.5 text-xs"
-          />
-        </div>
-        <ViewModeToggle v-model="viewMode" />
-      </div>
-    </div>
+    <!-- Unified Filter Bar -->
+    <ResourceFilterBar
+      :tabs="filterTabs"
+      :active-tab="typeFilter"
+      :search="keyword"
+      search-placeholder="搜索文件…"
+      :view-mode="viewMode"
+      @update:active-tab="typeFilter = $event as 'all' | 'mihomo' | 'file'"
+      @update:search="keyword = $event"
+      @update:view-mode="viewMode = $event"
+    />
 
     <!-- Loading -->
     <div
@@ -104,19 +82,6 @@
           </div>
 
           <p v-if="file.remark" class="text-xs text-slate-400 truncate">{{ file.remark }}</p>
-
-          <!-- Inset Well: File Spec -->
-          <div class="card-well px-3 py-2.5 flex items-center justify-between gap-3 text-xs">
-            <span class="font-mono-num text-slate-200 truncate">
-              {{ sizeLabel(file) }}
-            </span>
-            <span
-              v-if="file.displayName && file.displayName !== file.name"
-              class="font-mono-num text-[11px] text-slate-500 truncate max-w-[120px]"
-            >
-              {{ file.name }}
-            </span>
-          </div>
         </div>
 
         <!-- Footer -->
@@ -210,7 +175,6 @@
             <th class="py-3 pl-4 pr-2.5">名称</th>
             <th class="py-3 px-2.5 whitespace-nowrap">格式</th>
             <th class="py-3 px-2.5 whitespace-nowrap">来源</th>
-            <th class="py-3 px-2.5 whitespace-nowrap">内容</th>
             <th class="py-3 pl-2.5 pr-4 text-right whitespace-nowrap">操作</th>
           </tr>
         </thead>
@@ -242,10 +206,6 @@
 
             <td class="py-3 px-2.5 text-xs text-slate-300 whitespace-nowrap">
               {{ sourceLabel(file) }}
-            </td>
-
-            <td class="py-3 px-2.5 font-mono-num text-xs text-slate-400 whitespace-nowrap">
-              {{ sizeLabel(file) }}
             </td>
 
             <td class="py-3 pl-2.5 pr-4 whitespace-nowrap">
@@ -344,7 +304,6 @@ import {
   MoreHorizontal,
   Pencil,
   Plus,
-  Search,
   Share2,
   Trash2,
 } from 'lucide-vue-next';
@@ -353,14 +312,12 @@ import type { ShareTokenItem, SubStoreFile } from '@/types';
 import { useAppStore } from '@/stores/app';
 import { useToastStore } from '@/stores/toast';
 import {
-  byteLength,
   copyToClipboard,
   detectFileBadge,
   displayNameOf,
-  formatBytes,
 } from '@/utils/format';
 import { isShareActive } from '@/utils/share';
-import ViewModeToggle from '@/components/ViewModeToggle.vue';
+import ResourceFilterBar from '@/components/ResourceFilterBar.vue';
 import FilePreviewDrawer from '@/components/FilePreviewDrawer.vue';
 import CreateShareModal from '@/components/CreateShareModal.vue';
 import ShareDetailDrawer from '@/components/ShareDetailDrawer.vue';
@@ -464,22 +421,6 @@ function sourceLabel(file: SubStoreFile): string {
   if (src === 'subscription') return `订阅 · ${file.sourceName || ''}`;
   if (src === 'none') return '空模板';
   return '本地内容';
-}
-
-function sizeLabel(file: SubStoreFile): string {
-  const src = effectiveSource(file);
-  if (src === 'remote') {
-    const firstUrl = (file.url || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean)[0];
-    if (!firstUrl) return '未配置链接';
-    try {
-      return new URL(firstUrl).host;
-    } catch {
-      return firstUrl;
-    }
-  }
-  if (!file.content) return '0 B';
-  const lines = file.content.split(/\r?\n/).length;
-  return `${formatBytes(byteLength(file.content))} · ${lines} 行`;
 }
 
 function shareCountOf(name: string): number {

@@ -272,154 +272,7 @@
         </div>
       </section>
 
-      <!-- 3. Request Settings -->
-      <section v-else-if="activeTab === 'request'" class="panel p-5 space-y-5">
-        <div class="flex items-center justify-between gap-3">
-          <h2 class="text-sm font-semibold text-slate-100">请求参数</h2>
-          <button
-            type="button"
-            class="btn btn-primary btn-sm"
-            :disabled="savingSettings"
-            @click="saveSettings"
-          >
-            <Loader2 v-if="savingSettings" class="w-3.5 h-3.5 animate-spin" />
-            <Save v-else class="w-3.5 h-3.5" />
-            <span>{{ savingSettings ? '保存中…' : '保存' }}</span>
-          </button>
-        </div>
-
-        <form class="grid grid-cols-1 sm:grid-cols-2 gap-4" @submit.prevent="saveSettings">
-          <div class="space-y-1.5 sm:col-span-2">
-            <label class="text-xs font-medium text-slate-400">分享基础域名</label>
-            <input
-              v-model.trim="settingsForm.shareBaseUrl"
-              type="text"
-              placeholder="留空默认使用当前站点地址"
-              class="field-input font-mono-num text-xs"
-            />
-          </div>
-
-          <div class="space-y-1.5">
-            <label class="text-xs font-medium text-slate-400">默认代理</label>
-            <input
-              v-model.trim="settingsForm.defaultProxy"
-              type="text"
-              placeholder="可选"
-              class="field-input font-mono-num text-xs"
-            />
-          </div>
-
-          <div class="space-y-1.5">
-            <label class="text-xs font-medium text-slate-400">请求超时 (ms)</label>
-            <input
-              v-model="settingsForm.defaultTimeout"
-              type="number"
-              min="1"
-              placeholder="8000"
-              class="field-input font-mono-num text-xs"
-            />
-          </div>
-
-          <div class="space-y-1.5">
-            <label class="text-xs font-medium text-slate-400">默认 User-Agent</label>
-            <input
-              v-model.trim="settingsForm.defaultUserAgent"
-              type="text"
-              placeholder="可选"
-              class="field-input font-mono-num text-xs"
-            />
-          </div>
-
-          <div class="space-y-1.5">
-            <label class="text-xs font-medium text-slate-400">流量 User-Agent</label>
-            <input
-              v-model.trim="settingsForm.defaultFlowUserAgent"
-              type="text"
-              placeholder="可选"
-              class="field-input font-mono-num text-xs"
-            />
-          </div>
-
-          <div class="space-y-1.5">
-            <label class="text-xs font-medium text-slate-400">资源缓存 TTL (秒)</label>
-            <input
-              v-model="settingsForm.resourceCacheTtl"
-              type="number"
-              min="1"
-              placeholder="默认"
-              class="field-input font-mono-num text-xs"
-            />
-          </div>
-
-          <div class="space-y-1.5">
-            <label class="text-xs font-medium text-slate-400">响应头缓存 TTL (秒)</label>
-            <input
-              v-model="settingsForm.headersCacheTtl"
-              type="number"
-              min="1"
-              placeholder="默认"
-              class="field-input font-mono-num text-xs"
-            />
-          </div>
-
-          <div class="space-y-1.5">
-            <label class="text-xs font-medium text-slate-400">脚本缓存 TTL (秒)</label>
-            <input
-              v-model="settingsForm.scriptCacheTtl"
-              type="number"
-              min="1"
-              placeholder="默认"
-              class="field-input font-mono-num text-xs"
-            />
-          </div>
-
-          <div class="space-y-1.5">
-            <label class="text-xs font-medium text-slate-400">缓存阈值 (KB)</label>
-            <input
-              v-model="settingsForm.cacheThreshold"
-              type="number"
-              min="1"
-              placeholder="1024"
-              class="field-input font-mono-num text-xs"
-            />
-          </div>
-
-          <div class="space-y-1.5">
-            <label class="text-xs font-medium text-slate-400">并发请求数</label>
-            <input
-              v-model="settingsForm.backendRequestConcurrency"
-              type="number"
-              min="1"
-              placeholder="默认"
-              class="field-input font-mono-num text-xs"
-            />
-          </div>
-
-          <div class="space-y-1.5">
-            <label class="text-xs font-medium text-slate-400">并发等待间隔 (ms)</label>
-            <input
-              v-model="settingsForm.backendRequestConcurrencyWaitTime"
-              type="number"
-              min="0"
-              placeholder="默认"
-              class="field-input font-mono-num text-xs"
-            />
-          </div>
-
-          <div class="space-y-1.5">
-            <label class="text-xs font-medium text-slate-400">日志保留条数</label>
-            <input
-              v-model="settingsForm.logsMaxCount"
-              type="number"
-              min="0"
-              placeholder="500"
-              class="field-input font-mono-num text-xs"
-            />
-          </div>
-        </form>
-      </section>
-
-      <!-- 4. Runtime Logs -->
+      <!-- 3. Runtime Logs -->
       <section v-else-if="activeTab === 'logs'" class="panel p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2.5">
           <div class="flex items-center gap-2.5">
@@ -429,8 +282,26 @@
             </span>
           </div>
 
-          <div class="flex items-center gap-2 w-full sm:w-auto">
-            <div class="relative flex-1 sm:w-52">
+          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <select
+              :value="logsMaxCount"
+              class="field-input w-auto py-1 text-xs font-mono-num"
+              :disabled="updatingLogLimit"
+              aria-label="日志保留条数"
+              @change="updateLogLimit(Number(($event.target as HTMLSelectElement).value))"
+            >
+              <option :value="0">日志关闭</option>
+              <option :value="200">200 条</option>
+              <option :value="500">500 条</option>
+              <option :value="1000">1000 条</option>
+              <option
+                v-if="![0, 200, 500, 1000].includes(logsMaxCount)"
+                :value="logsMaxCount"
+              >
+                {{ logsMaxCount }} 条
+              </option>
+            </select>
+            <div class="relative flex-1 sm:w-48">
               <Search class="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
               <input
                 v-model.trim="logKeyword"
@@ -559,7 +430,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import {
   AlertCircle,
   CheckCircle2,
@@ -572,10 +443,8 @@ import {
   Package,
   RefreshCw,
   RotateCcw,
-  Save,
   Search,
   Shield,
-  Sliders,
   Terminal,
   Trash2,
   Upload,
@@ -589,12 +458,11 @@ import { ApiError, authState, logoutAdmin } from '@/utils/auth';
 import { copyToClipboard, formatDate, formatDateTime } from '@/utils/format';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 
-type TabId = 'versions' | 'backup' | 'request' | 'logs' | 'security';
+type TabId = 'versions' | 'backup' | 'logs' | 'security';
 
 const tabs: { id: TabId; label: string; icon: any }[] = [
   { id: 'versions', label: '版本管理', icon: Package },
   { id: 'backup', label: '备份与缓存', icon: Database },
-  { id: 'request', label: '请求参数', icon: Sliders },
   { id: 'logs', label: '运行日志', icon: Terminal },
   { id: 'security', label: '登录安全', icon: Shield },
 ];
@@ -678,51 +546,17 @@ const restoreLoading = ref(false);
 const clearingCache = ref(false);
 const pendingRestore = ref<{ fileName: string; content: string } | null>(null);
 
-// Request settings state
-const savingSettings = ref(false);
-const settingsForm = reactive({
-  shareBaseUrl: '',
-  defaultProxy: '',
-  defaultUserAgent: '',
-  defaultFlowUserAgent: '',
-  defaultTimeout: '' as string | number,
-  cacheThreshold: '' as string | number,
-  resourceCacheTtl: '' as string | number,
-  headersCacheTtl: '' as string | number,
-  scriptCacheTtl: '' as string | number,
-  backendRequestConcurrency: '' as string | number,
-  backendRequestConcurrencyWaitTime: '' as string | number,
-  logsMaxCount: '' as string | number,
-});
-
 // Logs state
 const logs = ref<LogEntry[]>([]);
-const logsMaxCount = ref(500);
+const logsMaxCount = ref(0);
 const logsLoading = ref(false);
+const updatingLogLimit = ref(false);
 const logKeyword = ref('');
 const confirmClearLogsOpen = ref(false);
 const clearingLogs = ref(false);
 
 // Security state
 const loggingOut = ref(false);
-
-function syncSettingsForm() {
-  const s = app.settings || {};
-  settingsForm.shareBaseUrl = s.shareBaseUrl || '';
-  settingsForm.defaultProxy = s.defaultProxy || '';
-  settingsForm.defaultUserAgent = s.defaultUserAgent || '';
-  settingsForm.defaultFlowUserAgent = s.defaultFlowUserAgent || '';
-  settingsForm.defaultTimeout = s.defaultTimeout ?? '';
-  settingsForm.cacheThreshold = s.cacheThreshold ?? '';
-  settingsForm.resourceCacheTtl = s.resourceCacheTtl ?? '';
-  settingsForm.headersCacheTtl = s.headersCacheTtl ?? '';
-  settingsForm.scriptCacheTtl = s.scriptCacheTtl ?? '';
-  settingsForm.backendRequestConcurrency = s.backendRequestConcurrency ?? '';
-  settingsForm.backendRequestConcurrencyWaitTime = s.backendRequestConcurrencyWaitTime ?? '';
-  settingsForm.logsMaxCount = s.logsMaxCount ?? '';
-}
-
-watch(() => app.settings, syncSettingsForm, { immediate: true });
 
 function switchTab(id: TabId) {
   activeTab.value = id;
@@ -941,42 +775,22 @@ async function handleRefreshCache() {
   }
 }
 
-// Request settings actions
-function optionalNum(val: string | number): number | '' {
-  if (val === '' || val === null || val === undefined) return '';
-  const n = Number(val);
-  return Number.isFinite(n) ? n : '';
-}
-
-async function saveSettings() {
-  savingSettings.value = true;
+// Logs actions
+async function updateLogLimit(count: number) {
+  updatingLogLimit.value = true;
   try {
-    await api.updateSettings({
-      shareBaseUrl: settingsForm.shareBaseUrl,
-      defaultProxy: settingsForm.defaultProxy,
-      defaultUserAgent: settingsForm.defaultUserAgent,
-      defaultFlowUserAgent: settingsForm.defaultFlowUserAgent,
-      defaultTimeout: optionalNum(settingsForm.defaultTimeout) as any,
-      cacheThreshold: optionalNum(settingsForm.cacheThreshold) as any,
-      resourceCacheTtl: optionalNum(settingsForm.resourceCacheTtl) as any,
-      headersCacheTtl: optionalNum(settingsForm.headersCacheTtl) as any,
-      scriptCacheTtl: optionalNum(settingsForm.scriptCacheTtl) as any,
-      backendRequestConcurrency: optionalNum(settingsForm.backendRequestConcurrency) as any,
-      backendRequestConcurrencyWaitTime: optionalNum(
-        settingsForm.backendRequestConcurrencyWaitTime,
-      ) as any,
-      logsMaxCount: optionalNum(settingsForm.logsMaxCount) as any,
-    });
+    await api.updateSettings({ logsMaxCount: count });
     await app.fetchSettings();
-    toast.success('参数已保存');
+    logsMaxCount.value = count;
+    await loadLogs();
+    toast.success(count === 0 ? '已关闭运行日志' : `已设为保留 ${count} 条`);
   } catch (e: any) {
-    toast.error(e?.message || '保存失败');
+    toast.error(e?.message || '设置失败');
   } finally {
-    savingSettings.value = false;
+    updatingLogLimit.value = false;
   }
 }
 
-// Logs actions
 async function loadLogs() {
   logsLoading.value = true;
   try {
@@ -986,7 +800,7 @@ async function loadLogs() {
       ignoreCase: true,
     });
     logs.value = Array.isArray(res?.logs) ? res.logs : [];
-    logsMaxCount.value = res?.maxCount ?? 500;
+    logsMaxCount.value = res?.maxCount ?? 0;
   } catch (e: any) {
     toast.error(e?.message || '读取日志失败');
   } finally {

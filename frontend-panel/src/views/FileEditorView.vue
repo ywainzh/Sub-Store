@@ -2,15 +2,10 @@
   <div class="space-y-5">
     <!-- Topbar Actions -->
     <Teleport defer to="#topbar-actions">
-      <button
-        type="button"
-        class="btn btn-secondary btn-sm"
-        :disabled="loadingRecord || saving"
-        @click="handlePreview"
-      >
-        <Eye class="w-3.5 h-3.5" />
-        <span>预览输出</span>
-      </button>
+      <RouterLink to="/files" class="btn btn-secondary btn-sm">
+        <ArrowLeft class="w-3.5 h-3.5" />
+        <span>返回</span>
+      </RouterLink>
       <button
         type="button"
         class="btn btn-primary btn-sm"
@@ -244,32 +239,19 @@
         </div>
       </div>
     </form>
-
-    <!-- File Preview Drawer -->
-    <FilePreviewDrawer
-      :open="previewState.open"
-      :title="previewState.title"
-      :file-name="previewState.fileName"
-      :lang="previewState.lang"
-      :loading="previewState.loading"
-      :error="previewState.error"
-      :content="previewState.content"
-      @close="previewState.open = false"
-    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
-import { ChevronDown, Eye, Loader2, Save } from 'lucide-vue-next';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
+import { ArrowLeft, ChevronDown, Loader2, Save } from 'lucide-vue-next';
 import { api } from '@/api';
 import type { ProcessItem, SubStoreFile } from '@/types';
 import { useAppStore } from '@/stores/app';
 import { useToastStore } from '@/stores/toast';
 import { byteLength, detectFileBadge, displayNameOf, formatBytes } from '@/utils/format';
 import CodeEditor from '@/components/CodeEditor.vue';
-import FilePreviewDrawer from '@/components/FilePreviewDrawer.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -313,16 +295,6 @@ const form = reactive({
   download: false,
   ignoreFailedRemoteFile: false,
   tagsInput: '',
-});
-
-const previewState = reactive({
-  open: false,
-  title: '',
-  fileName: '',
-  lang: 'yaml' as 'yaml' | 'json' | 'js' | 'text',
-  loading: false,
-  error: '',
-  content: '',
 });
 
 const contentLineCount = computed(() => (form.content ? form.content.split(/\r?\n/).length : 0));
@@ -428,33 +400,6 @@ function buildPayload(): Partial<SubStoreFile> {
   }
 
   return payload;
-}
-
-async function handlePreview() {
-  if (processJsonError.value) {
-    toast.error(processJsonError.value);
-    return;
-  }
-  const payload = buildPayload();
-  previewState.open = true;
-  previewState.title = payload.displayName || payload.name || '预览输出';
-  previewState.fileName = payload.name
-    ? payload.name.includes('.')
-      ? payload.name
-      : `${payload.name}.${editorLang.value === 'yaml' ? 'yaml' : 'txt'}`
-    : 'preview.yaml';
-  previewState.lang = editorLang.value;
-  previewState.loading = true;
-  previewState.error = '';
-  previewState.content = '';
-  try {
-    const res = await api.previewFile(payload);
-    previewState.content = res?.processed ?? res?.original ?? '';
-  } catch (e: any) {
-    previewState.error = e?.message || '预览失败';
-  } finally {
-    previewState.loading = false;
-  }
 }
 
 async function handleSave() {
