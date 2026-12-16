@@ -5,7 +5,7 @@
 # 用法:  bash start-prod.sh [端口]
 # 默认:  bash start-prod.sh 3000
 #
-# 依赖:  前端已构建(frontend-local/dist) + 后端已打包(backend/ 含 dist/sub-store.bundle.js)
+# 依赖:  前端已构建(frontend-panel/dist) + 后端已打包(backend/ 含 dist/sub-store.bundle.js)
 # 构建:  见 deploy/README.md
 # ============================================================
 
@@ -16,7 +16,7 @@ export MSYS_NO_PATHCONV="1"
 
 PORT="${1:-3000}"
 BACKEND_DIR="$(cd "$(dirname "$0")/backend" && pwd)"
-FRONTEND_SRC="$(cd "$(dirname "$0")/frontend-local/dist" && pwd)"
+FRONTEND_SRC="$(cd "$(dirname "$0")/frontend-panel/dist" && pwd)"
 
 if command -v cygpath >/dev/null 2>&1; then
     FRONTEND_DIST="$(cygpath -w "$FRONTEND_SRC")"
@@ -35,7 +35,7 @@ else
     exit 1
 fi
 if [ ! -d "$FRONTEND_SRC" ]; then
-    echo "[ERROR] 未找到前端构建目录 $FRONTEND_SRC，请先在 frontend-local 目录: pnpm build"
+    echo "[ERROR] 未找到前端构建目录 $FRONTEND_SRC，请先在 frontend-panel 目录: pnpm build"
     exit 1
 fi
 

@@ -9,7 +9,7 @@ const tag = assertTag(process.env.RELEASE_TAG);
 const commit = process.env.RELEASE_COMMIT || execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
 const manifest = validateManifest({
     formatVersion: 1, repository: REPOSITORY, tag, commit,
-    versions: { backend: require('../backend/package.json').version, frontend: require('../frontend-local/package.json').version },
+    versions: { backend: require('../backend/package.json').version, frontend: require('../frontend-panel/package.json').version },
     testedNode: fs.readFileSync(path.join(root, '.node-version'), 'utf8').trim(),
     compatibility: { management: 1, auth: 1, data: { read: ['2.0'], write: '2.0' } },
 }, tag);
@@ -25,8 +25,8 @@ function addTree(source, name) {
     }
 }
 for (const name of ['sub-store.bundle.js', 'runtime-manifest.json', 'sub-store-0.min.js', 'sub-store-1.min.js', 'sub-store-parser.loon.min.js', 'proxy-utils.esm.mjs']) add(`backend/dist/${name}`, `backend/dist/${name}`);
-addTree('frontend-local/dist', 'frontend');
-add('frontend-local/LICENSE', 'frontend/LICENSE');
+addTree('frontend-panel/dist', 'frontend');
+add('LICENSE', 'frontend/LICENSE');
 addTree('backend/src/management', 'backend/src/management');
 addTree('deploy', 'deploy');
 add('LICENSE', 'LICENSE');

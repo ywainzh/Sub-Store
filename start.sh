@@ -7,7 +7,7 @@
 #   指定端口:   bash start.sh 8080
 #
 # 说明:
-#   - 前端默认为 frontend-local/dist (官方前端构建产物)
+#   - 前端默认为 frontend-panel/dist (暗黑管理面板构建产物)
 #   - SUB_STORE_BACKEND_MERGE=ON  前后端同端口合并部署
 #   - SUB_STORE_FRONTEND_BACKEND_PATH=/  后端 API 挂载在根路径
 #   - 前端构建时 VITE_API_URL='/'，请求自动打到同源当前端口
@@ -22,7 +22,7 @@ export MSYS_NO_PATHCONV="1"
 # ---- 参数 ----
 PORT="${1:-3000}"
 BACKEND_DIR="$(cd "$(dirname "$0")/backend" && pwd)"
-FRONTEND_SRC="$(cd "$(dirname "$0")/frontend-local/dist" && pwd)"
+FRONTEND_SRC="$(cd "$(dirname "$0")/frontend-panel/dist" && pwd)"
 
 # Windows/mingw: 转为 Windows 绝对路径(否则 Node 无法解析 /c/ 形式的 MSYS 路径)
 if command -v cygpath >/dev/null 2>&1; then
@@ -33,7 +33,7 @@ fi
 
 if [ ! -d "$FRONTEND_SRC" ]; then
     echo "[ERROR] 未找到前端构建目录: $FRONTEND_SRC"
-    echo "请先在 frontend-local 目录执行: pnpm install && pnpm build"
+    echo "请先在 frontend-panel 目录执行: pnpm install && pnpm build"
     exit 1
 fi
 

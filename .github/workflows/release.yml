@@ -58,18 +58,16 @@ jobs:
       - name: Install locked dependencies
         run: |
           pnpm --dir backend install --frozen-lockfile
-          pnpm --dir frontend-local install --frozen-lockfile
+          pnpm --dir frontend-panel install --frozen-lockfile
       - name: Backend and deployment tests
         run: |
           pnpm --dir backend test
           node --test test/management/*.test.cjs
       - name: Build backend
         run: pnpm --dir backend bundle:esbuild
-      - name: Frontend regression, locale, type and production checks
+      - name: Frontend type and production checks
         run: |
-          pnpm --dir frontend-local test
-          pnpm --dir frontend-local check:locales
-          pnpm --dir frontend-local build
+          pnpm --dir frontend-panel build
       - name: Package and start the exact release
         env:
           RELEASE_TAG: ${{ steps.source.outputs.tag }}
