@@ -5,10 +5,23 @@
       <button
         type="button"
         class="btn btn-secondary btn-sm"
-        :disabled="checkingAll || remoteSubsCount === 0"
+        title="刷新页面状态"
+        aria-label="刷新页面状态"
+        :disabled="refreshing || app.loading"
+        @click="refreshPage"
+      >
+        <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin': refreshing || app.loading }" />
+        <span class="hidden sm:inline">{{ refreshing ? '刷新中…' : '刷新' }}</span>
+      </button>
+      <button
+        type="button"
+        class="btn btn-secondary btn-sm"
+        title="检测远程订阅状态"
+        :disabled="checkingAll || refreshing || remoteSubsCount === 0"
         @click="checkAllStatuses"
       >
-        <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin': checkingAll }" />
+        <Loader2 v-if="checkingAll" class="w-3.5 h-3.5 animate-spin" />
+        <Activity v-else class="w-3.5 h-3.5" />
         <span class="hidden sm:inline">{{ checkingAll ? '检测中…' : '检测状态' }}</span>
       </button>
       <RouterLink to="/subs/new" class="btn btn-primary btn-sm">
@@ -42,6 +55,21 @@
       <span>加载中…</span>
     </div>
 
+    <!-- Load Error -->
+    <div
+      v-else-if="!app.initialized && app.loadError"
+      class="panel py-16 px-6 flex flex-col items-center justify-center gap-4 text-center"
+    >
+      <div class="w-11 h-11 rounded-xl bg-rose-500/12 flex items-center justify-center text-rose-400">
+        <AlertCircle class="w-5 h-5" />
+      </div>
+      <div class="text-sm text-slate-300">{{ app.loadError }}</div>
+      <button type="button" class="btn btn-secondary btn-sm" :disabled="refreshing" @click="refreshPage">
+        <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin': refreshing }" />
+        <span>重新加载</span>
+      </button>
+    </div>
+
     <!-- Empty -->
     <div
       v-else-if="filteredCollections.length === 0 && filteredSubs.length === 0"
@@ -60,7 +88,11 @@
     </div>
 
     <!-- CARD VIEW (Default) -->
-    <template v-else-if="viewMode === 'card'">
+    <div
+      v-else-if="viewMode === 'card'"
+      class="space-y-5 transition-opacity duration-150"
+      :class="{ 'opacity-65 pointer-events-none': refreshing }"
+    >
       <!-- Collections Section -->
       <section v-if="showCollections && filteredCollections.length > 0" class="space-y-3">
         <div class="flex items-center gap-2">
@@ -430,10 +462,14 @@
           </article>
         </div>
       </section>
-    </template>
+    </div>
 
     <!-- TABLE VIEW -->
-    <div v-else class="panel overflow-x-auto">
+    <div
+      v-else
+      class="panel overflow-x-auto transition-opacity duration-150"
+      :class="{ 'opacity-65 pointer-events-none': refreshing }"
+    >
       <table class="w-full text-left border-collapse">
         <thead>
           <tr class="border-b border-slate-400/12 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
@@ -693,6 +729,8 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import {
+  Activity,
+  AlertCircle,
   Copy,
   Eye,
   Globe,
@@ -739,6 +777,7 @@ const viewMode = ref<'card' | 'table'>(
 );
 const openMenuKey = ref<string | null>(null);
 const togglingKey = ref<string | null>(null);
+const refreshing = ref(false);
 const checkingAll = ref(false);
 const checkingMap = reactive<Record<string, boolean>>({});
 
@@ -1008,10 +1047,24 @@ async function checkSingleSub(sub: Subscription) {
   }
 }
 
+async function refreshPage() {
+  if (refreshing.value || app.loading) return;
+  refreshing.value = true;
+  try {
+    await app.refreshAll({ includeFlows: true });
+    toast.success('已刷新');
+  } catch (e: any) {
+    toast.error(e?.message || '刷新失败');
+  } finally {
+    refreshing.value = false;
+  }
+}
+
 async function checkAllStatuses() {
   if (checkingAll.value) return;
   checkingAll.value = true;
   try {
+    await app.fetchSubsAndCollections();
     const targets = app.subs.filter((s) => s.source !== 'local');
     const queue = [...targets];
     const workers = Array.from({ length: Math.min(3, queue.length) }, async () => {
@@ -1032,6 +1085,8 @@ async function checkAllStatuses() {
     await app.fetchStatuses();
     void app.fetchFlows(true);
     toast.success('状态检测完成');
+  } catch (e: any) {
+    toast.error(e?.message || '检测失败');
   } finally {
     checkingAll.value = false;
   }

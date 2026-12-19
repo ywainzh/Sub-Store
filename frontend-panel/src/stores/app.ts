@@ -26,16 +26,44 @@ export const useAppStore = defineStore('app', () => {
   const flows = ref<Record<string, SubFlowInfo | null>>({});
 
   const loading = ref(false);
+  const refreshing = ref(false);
   const initialized = ref(false);
+  const loadError = ref('');
 
   let flowAbort: AbortController | null = null;
   let flowsFetchedAt = 0;
   let fetchAllInFlight: Promise<void> | null = null;
 
-  async function fetchAll() {
-    if (fetchAllInFlight) return fetchAllInFlight;
+  function pruneFlows(validSubs: Subscription[]) {
+    const names = new Set(validSubs.map((s) => s.name));
+    const current = flows.value;
+    let changed = false;
+    const next: Record<string, SubFlowInfo | null> = {};
+    for (const key of Object.keys(current)) {
+      if (names.has(key)) {
+        next[key] = current[key];
+      } else {
+        changed = true;
+      }
+    }
+    if (changed) {
+      flows.value = next;
+    }
+  }
+
+  async function fetchAll(options: { throwOnError?: boolean; refresh?: boolean } = {}) {
+    if (fetchAllInFlight) {
+      await fetchAllInFlight;
+      if (options.throwOnError && loadError.value) {
+        throw new Error(loadError.value);
+      }
+      return;
+    }
+
+    const isRefresh = Boolean(options.refresh || initialized.value);
     const task = (async () => {
       loading.value = true;
+      if (isRefresh) refreshing.value = true;
       try {
         const [subsRes, colsRes, filesRes, sharesRes, settingsRes, envRes, statusRes] =
           await Promise.allSettled([
@@ -50,6 +78,7 @@ export const useAppStore = defineStore('app', () => {
 
         if (subsRes.status === 'fulfilled' && Array.isArray(subsRes.value)) {
           subs.value = subsRes.value;
+          pruneFlows(subsRes.value);
         }
         if (colsRes.status === 'fulfilled' && Array.isArray(colsRes.value)) {
           collections.value = colsRes.value;
@@ -69,9 +98,24 @@ export const useAppStore = defineStore('app', () => {
         if (statusRes.status === 'fulfilled' && statusRes.value) {
           applyStatuses(statusRes.value);
         }
-        initialized.value = true;
+
+        const coreResults = [subsRes, colsRes, filesRes, sharesRes, statusRes];
+        const firstRejected = coreResults.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+        const anyCoreFulfilled = coreResults.some((r) => r.status === 'fulfilled');
+
+        if (firstRejected) {
+          const msg = (firstRejected.reason as any)?.message || '加载页面数据失败';
+          loadError.value = msg;
+        } else {
+          loadError.value = '';
+        }
+
+        if (anyCoreFulfilled) {
+          initialized.value = true;
+        }
       } finally {
         loading.value = false;
+        refreshing.value = false;
       }
     })();
 
@@ -80,6 +124,17 @@ export const useAppStore = defineStore('app', () => {
       await task;
     } finally {
       if (fetchAllInFlight === task) fetchAllInFlight = null;
+    }
+
+    if (options.throwOnError && loadError.value) {
+      throw new Error(loadError.value);
+    }
+  }
+
+  async function refreshAll(options: { includeFlows?: boolean } = {}) {
+    await fetchAll({ throwOnError: true, refresh: true });
+    if (options.includeFlows) {
+      void fetchFlows(true);
     }
   }
 
@@ -105,6 +160,7 @@ export const useAppStore = defineStore('app', () => {
   async function fetchSubsAndCollections() {
     const [s, c, st] = await Promise.all([api.getSubs(), api.getCollections(), api.getStatuses()]);
     subs.value = Array.isArray(s) ? s : [];
+    pruneFlows(subs.value);
     collections.value = Array.isArray(c) ? c : [];
     applyStatuses(st);
   }
@@ -127,6 +183,9 @@ export const useAppStore = defineStore('app', () => {
   async function fetchFlows(force = false) {
     if (!force && flowsFetchedAt > 0 && Date.now() - flowsFetchedAt < 60_000) {
       return;
+    }
+    if (force) {
+      flowsFetchedAt = 0;
     }
     cancelFlows();
     flowAbort = new AbortController();
@@ -178,8 +237,11 @@ export const useAppStore = defineStore('app', () => {
     colStatuses,
     flows,
     loading,
+    refreshing,
     initialized,
+    loadError,
     fetchAll,
+    refreshAll,
     fetchStatuses,
     fetchSubsAndCollections,
     fetchFiles,

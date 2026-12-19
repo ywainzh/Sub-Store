@@ -67,6 +67,13 @@
     <div class="flex-1 min-w-0 flex flex-col">
       <!-- Topbar -->
       <header class="sticky top-0 z-30 h-14 px-4 md:px-6 bg-[#0C1220]/90 backdrop-blur-md border-b border-slate-400/12 flex items-center justify-between gap-4">
+        <div
+          v-if="app.loading"
+          class="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] overflow-hidden bg-amber-500/15"
+          aria-hidden="true"
+        >
+          <div class="h-full w-1/3 bg-gradient-to-r from-transparent via-amber-400 to-transparent animate-topbar-progress" />
+        </div>
         <div class="flex items-center gap-3 min-w-0">
           <button
             type="button"

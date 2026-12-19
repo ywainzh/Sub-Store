@@ -2,6 +2,17 @@
   <div class="space-y-5">
     <!-- Topbar Actions -->
     <Teleport defer to="#topbar-actions">
+      <button
+        type="button"
+        class="btn btn-secondary btn-sm"
+        title="刷新页面状态"
+        aria-label="刷新页面状态"
+        :disabled="refreshing || app.loading"
+        @click="refreshPage"
+      >
+        <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin': refreshing || app.loading }" />
+        <span class="hidden sm:inline">{{ refreshing ? '刷新中…' : '刷新' }}</span>
+      </button>
       <button type="button" class="btn btn-primary btn-sm" @click="createOpen = true">
         <Plus class="w-4 h-4" />
         <span>新建分享</span>
@@ -33,6 +44,21 @@
       <span>加载中…</span>
     </div>
 
+    <!-- Load Error -->
+    <div
+      v-else-if="!app.initialized && app.loadError"
+      class="panel py-16 px-6 flex flex-col items-center justify-center gap-4 text-center"
+    >
+      <div class="w-11 h-11 rounded-xl bg-rose-500/12 flex items-center justify-center text-rose-400">
+        <AlertCircle class="w-5 h-5" />
+      </div>
+      <div class="text-sm text-slate-300">{{ app.loadError }}</div>
+      <button type="button" class="btn btn-secondary btn-sm" :disabled="refreshing" @click="refreshPage">
+        <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin': refreshing }" />
+        <span>重新加载</span>
+      </button>
+    </div>
+
     <!-- Empty -->
     <div
       v-else-if="filteredShares.length === 0"
@@ -58,7 +84,8 @@
     <!-- CARD VIEW (Default) -->
     <div
       v-else-if="viewMode === 'card'"
-      class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"
+      class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 transition-opacity duration-150"
+      :class="{ 'opacity-65 pointer-events-none': refreshing }"
     >
       <article
         v-for="share in filteredShares"
@@ -164,7 +191,11 @@
     </div>
 
     <!-- TABLE VIEW -->
-    <div v-else class="panel overflow-x-auto">
+    <div
+      v-else
+      class="panel overflow-x-auto transition-opacity duration-150"
+      :class="{ 'opacity-65 pointer-events-none': refreshing }"
+    >
       <table class="w-full text-left border-collapse">
         <thead>
           <tr class="border-b border-slate-400/12 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
@@ -315,6 +346,7 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import {
+  AlertCircle,
   Check,
   Copy,
   FileCode2,
@@ -322,6 +354,7 @@ import {
   Loader2,
   Plus,
   QrCode,
+  RefreshCw,
   Rss,
   Share2,
   Trash2,
@@ -355,6 +388,7 @@ const activeShare = ref<ShareTokenItem | null>(null);
 const copiedKey = ref('');
 const deletingShare = ref<ShareTokenItem | null>(null);
 const deleting = ref(false);
+const refreshing = ref(false);
 
 watch(viewMode, (mode) => {
   localStorage.setItem(VIEW_MODE_KEY, mode);
@@ -475,6 +509,19 @@ async function confirmDelete() {
   }
 }
 
+async function refreshPage() {
+  if (refreshing.value || app.loading) return;
+  refreshing.value = true;
+  try {
+    await app.refreshAll();
+    toast.success('已刷新');
+  } catch (e: any) {
+    toast.error(e?.message || '刷新失败');
+  } finally {
+    refreshing.value = false;
+  }
+}
+
 onMounted(() => {
   const qType = route.query.type;
   if (qType === 'file' || qType === 'col' || qType === 'sub') {
@@ -482,6 +529,9 @@ onMounted(() => {
   }
   if (typeof route.query.q === 'string' && route.query.q) {
     keyword.value = route.query.q;
+  }
+  if (!app.initialized && !app.loading) {
+    void app.fetchAll();
   }
 });
 </script>
