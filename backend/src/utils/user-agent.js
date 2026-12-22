@@ -15,7 +15,22 @@ export function getUserAgentFromHeaders(headers) {
     return { UA, ua, accept };
 }
 
-export function getPlatformFromUserAgent({ ua, UA, accept }) {
+// Shadowrocket 2.2.94(3537) 之前的版本解析 Clash YAML 中的 client-fingerprint: chrome
+// 会错误回落为 Chrome120，导致新版 REALITY 节点握手失败；低于该 build 时默认回退为 V2Ray (URI) 格式
+export const SHADOWROCKET_YAML_MIN_BUILD = 3537;
+
+export function getShadowrocketBuild(UA = '') {
+    const match = `${UA}`.match(/Shadowrocket\/(\d+)(?=\s|$)/);
+    if (!match) return null;
+    const build = Number.parseInt(match[1], 10);
+    return Number.isSafeInteger(build) ? build : null;
+}
+
+export function getPlatformFromUserAgent({
+    ua = '',
+    UA = '',
+    accept = '',
+} = {}) {
     if (UA.indexOf('Quantumult%20X') !== -1) {
         return 'QX';
     } else if (ua.indexOf('egern') !== -1) {
@@ -29,7 +44,10 @@ export function getPlatformFromUserAgent({ ua, UA, accept }) {
     } else if (UA.indexOf('Decar') !== -1 || UA.indexOf('Loon') !== -1) {
         return 'Loon';
     } else if (UA.indexOf('Shadowrocket') !== -1) {
-        return 'Shadowrocket';
+        const build = getShadowrocketBuild(UA);
+        return build !== null && build >= SHADOWROCKET_YAML_MIN_BUILD
+            ? 'Shadowrocket'
+            : 'V2Ray';
     } else if (UA.indexOf('Stash') !== -1) {
         return 'Stash';
     } else if (

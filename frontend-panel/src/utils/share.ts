@@ -19,6 +19,7 @@ export const CLIENT_TARGETS = [
   { id: '', label: '默认链接' },
   { id: 'ClashMeta', label: 'Mihomo' },
   { id: 'Shadowrocket', label: 'Shadowrocket' },
+  { id: 'V2Ray', label: 'V2Ray / URI' },
   { id: 'Surge', label: 'Surge' },
   { id: 'sing-box', label: 'sing-box' },
   { id: 'Loon', label: 'Loon' },
