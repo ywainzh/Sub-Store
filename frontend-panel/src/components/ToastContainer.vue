@@ -5,11 +5,11 @@
         <div
           v-for="item in toast.items"
           :key="item.id"
-          class="pointer-events-auto flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg border text-sm shadow-lg backdrop-blur-md"
+          class="pointer-events-auto flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border text-sm shadow-2xl backdrop-blur-xl"
           :class="{
-            'bg-[#111C2E]/95 border-emerald-500/30 text-emerald-200': item.type === 'success',
-            'bg-[#1F1320]/95 border-rose-500/35 text-rose-200': item.type === 'error',
-            'bg-[#121A2C]/95 border-slate-400/20 text-slate-200': item.type === 'info',
+            'bg-[#0D1E2B]/80 border-emerald-400/35 text-emerald-200': item.type === 'success',
+            'bg-[#231020]/80 border-rose-400/35 text-rose-200': item.type === 'error',
+            'bg-[#0E182B]/80 border-slate-300/20 text-slate-200': item.type === 'info',
           }"
         >
           <CheckCircle2 v-if="item.type === 'success'" class="w-4 h-4 text-emerald-400 shrink-0" />

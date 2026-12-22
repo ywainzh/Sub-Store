@@ -112,10 +112,10 @@
         <Teleport to="body">
           <div
             v-if="deployDialogOpen"
-            class="fixed inset-0 z-[75] flex items-center justify-center bg-black/65 backdrop-blur-[2px] p-4"
+            class="fixed inset-0 z-[75] flex items-center justify-center glass-backdrop p-4"
             @click.self="deployDialogOpen = false"
           >
-            <div class="panel w-full max-w-lg overflow-hidden shadow-2xl">
+            <div class="glass-modal w-full max-w-lg overflow-hidden">
               <div class="px-5 h-14 border-b border-slate-400/12 flex items-center justify-between">
                 <h3 class="text-sm font-semibold text-slate-100">
                   {{ deployMode === 'update' ? '安装更新' : '回退版本' }}
@@ -215,7 +215,148 @@
         </Teleport>
       </section>
 
-      <!-- 2. Backup & Cache -->
+      <!-- 2. Appearance -->
+      <section v-else-if="activeTab === 'appearance'" class="space-y-4">
+        <div class="panel p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-semibold text-slate-100">背景氛围与毛玻璃</h2>
+              <p class="text-xs text-slate-400 mt-0.5">
+                仅保存在当前浏览器本地，切换后立即生效，不影响订阅数据。
+              </p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <button
+              v-for="preset in THEME_PRESETS"
+              :key="preset.id"
+              type="button"
+              class="group text-left rounded-xl p-3 border transition-all cursor-pointer"
+              :class="
+                appearanceState.theme === preset.id
+                  ? 'bg-amber-500/10 border-amber-400/45 shadow-[0_0_0_1px_rgba(245,158,11,0.25)]'
+                  : 'bg-slate-950/35 border-slate-400/14 hover:border-slate-300/28 hover:bg-slate-900/45'
+              "
+              @click="setThemePreset(preset.id)"
+            >
+              <!-- Mini Glass Preview -->
+              <div
+                class="relative h-24 rounded-lg overflow-hidden border border-white/10 mb-3"
+                :style="{ background: preset.previewBg }"
+              >
+                <div class="absolute inset-2 flex gap-2">
+                  <div class="w-10 rounded-md bg-slate-950/55 backdrop-blur-md border border-white/10 p-1.5 space-y-1.5">
+                    <div class="w-3 h-3 rounded bg-amber-400/90" />
+                    <div class="h-1.5 rounded-full bg-white/25" />
+                    <div class="h-1.5 w-3/4 rounded-full bg-white/12" />
+                  </div>
+                  <div class="flex-1 flex flex-col gap-1.5">
+                    <div class="h-4 rounded-md bg-slate-950/50 backdrop-blur-md border border-white/10" />
+                    <div class="flex-1 grid grid-cols-2 gap-1.5">
+                      <div class="rounded-md bg-slate-900/45 backdrop-blur-md border border-white/12 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]" />
+                      <div class="rounded-md bg-slate-900/45 backdrop-blur-md border border-white/12 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]" />
+                    </div>
+                  </div>
+                </div>
+                <span
+                  v-if="appearanceState.theme === preset.id"
+                  class="absolute top-2 right-2 w-5 h-5 rounded-full bg-amber-400 text-[#080D18] flex items-center justify-center shadow"
+                >
+                  <Check class="w-3 h-3 stroke-[2.8]" />
+                </span>
+              </div>
+
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-sm font-medium text-slate-100">{{ preset.name }}</span>
+                <span class="flex items-center gap-1" aria-hidden="true">
+                  <span
+                    v-for="(color, idx) in preset.swatches"
+                    :key="idx"
+                    class="w-2.5 h-2.5 rounded-full ring-1 ring-white/15"
+                    :style="{ backgroundColor: color }"
+                  />
+                </span>
+              </div>
+              <p class="text-xs text-slate-400 mt-1 leading-relaxed">{{ preset.subtitle }}</p>
+            </button>
+          </div>
+        </div>
+
+        <div class="panel p-5 divide-y divide-slate-400/10">
+          <div class="pb-3.5 flex items-center justify-between gap-4">
+            <div>
+              <div class="text-sm text-slate-200">点阵纹理与微磨砂质感</div>
+              <div class="text-xs text-slate-400 mt-0.5">
+                {{
+                  appearanceState.theme === 'minimal-dark'
+                    ? '极简深色模式下已自动关闭背景纹理'
+                    : '在深空背景叠加极浅点阵和细微噪点，提升毛玻璃磨砂层次'
+                }}
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              :aria-checked="appearanceState.texture && appearanceState.theme !== 'minimal-dark'"
+              :disabled="appearanceState.theme === 'minimal-dark'"
+              class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              :class="
+                appearanceState.texture && appearanceState.theme !== 'minimal-dark'
+                  ? 'bg-amber-500/85 border-amber-400/60'
+                  : 'bg-slate-800/80 border-slate-600/50'
+              "
+              @click="setBackgroundTexture(!appearanceState.texture)"
+            >
+              <span
+                class="inline-block h-4 w-4 rounded-full bg-white shadow transition-transform"
+                :class="
+                  appearanceState.texture && appearanceState.theme !== 'minimal-dark'
+                    ? 'translate-x-5.5'
+                    : 'translate-x-1'
+                "
+              />
+            </button>
+          </div>
+
+          <div class="pt-3.5 flex items-center justify-between gap-4">
+            <div>
+              <div class="text-sm text-slate-200">光晕缓慢呼吸动态</div>
+              <div class="text-xs text-slate-400 mt-0.5">
+                {{
+                  appearanceState.theme === 'minimal-dark'
+                    ? '极简深色模式下无背景光晕'
+                    : '背景光晕以约 25–30 秒极慢速柔和漂移（自动遵循系统减少动态设置）'
+                }}
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              :aria-checked="appearanceState.motion && appearanceState.theme !== 'minimal-dark'"
+              :disabled="appearanceState.theme === 'minimal-dark'"
+              class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              :class="
+                appearanceState.motion && appearanceState.theme !== 'minimal-dark'
+                  ? 'bg-amber-500/85 border-amber-400/60'
+                  : 'bg-slate-800/80 border-slate-600/50'
+              "
+              @click="setBackgroundMotion(!appearanceState.motion)"
+            >
+              <span
+                class="inline-block h-4 w-4 rounded-full bg-white shadow transition-transform"
+                :class="
+                  appearanceState.motion && appearanceState.theme !== 'minimal-dark'
+                    ? 'translate-x-5.5'
+                    : 'translate-x-1'
+                "
+              />
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Backup & Cache -->
       <section v-else-if="activeTab === 'backup'" class="panel p-5 space-y-4">
         <h2 class="text-sm font-semibold text-slate-100">备份与缓存</h2>
 
@@ -433,6 +574,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import {
   AlertCircle,
+  Check,
   CheckCircle2,
   Copy,
   Database,
@@ -441,6 +583,7 @@ import {
   Loader2,
   LogOut,
   Package,
+  Palette,
   RefreshCw,
   RotateCcw,
   Search,
@@ -453,15 +596,23 @@ import {
 import { api } from '@/api';
 import type { DeploymentTask, LogEntry, VersionListResponse } from '@/types';
 import { useAppStore } from '@/stores/app';
+import {
+  appearanceState,
+  setBackgroundMotion,
+  setBackgroundTexture,
+  setThemePreset,
+  THEME_PRESETS,
+} from '@/stores/appearance';
 import { useToastStore } from '@/stores/toast';
 import { ApiError, authState, logoutAdmin } from '@/utils/auth';
 import { copyToClipboard, formatDate, formatDateTime } from '@/utils/format';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 
-type TabId = 'versions' | 'backup' | 'logs' | 'security';
+type TabId = 'versions' | 'appearance' | 'backup' | 'logs' | 'security';
 
 const tabs: { id: TabId; label: string; icon: any }[] = [
   { id: 'versions', label: '版本管理', icon: Package },
+  { id: 'appearance', label: '界面外观', icon: Palette },
   { id: 'backup', label: '备份与缓存', icon: Database },
   { id: 'logs', label: '运行日志', icon: Terminal },
   { id: 'security', label: '登录安全', icon: Shield },

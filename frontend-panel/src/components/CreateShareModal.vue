@@ -2,10 +2,10 @@
   <Teleport to="body">
     <div
       v-if="open"
-      class="fixed inset-0 z-[75] flex items-center justify-center bg-black/65 backdrop-blur-[2px] p-4"
+      class="fixed inset-0 z-[75] flex items-center justify-center glass-backdrop p-4"
       @click.self="$emit('close')"
     >
-      <div class="panel w-full max-w-lg overflow-hidden shadow-2xl">
+      <div class="glass-modal w-full max-w-lg overflow-hidden">
         <div class="px-5 h-14 border-b border-slate-400/12 flex items-center justify-between">
           <h3 class="text-sm font-semibold text-slate-100">新建分享</h3>
           <button type="button" class="btn btn-ghost btn-icon" aria-label="关闭" @click="$emit('close')">

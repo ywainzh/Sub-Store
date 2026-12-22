@@ -1,21 +1,23 @@
 <template>
-  <div class="min-h-screen flex bg-[#080D18] text-slate-100">
+  <div class="min-h-screen flex text-slate-100">
     <!-- Mobile backdrop -->
     <div
       v-if="mobileNavOpen"
-      class="fixed inset-0 z-40 bg-black/60 md:hidden"
+      class="fixed inset-0 z-40 glass-backdrop md:hidden"
       @click="mobileNavOpen = false"
     />
 
     <!-- Sidebar -->
     <aside
-      class="fixed md:sticky top-0 left-0 z-50 h-screen w-[220px] shrink-0 bg-[#0C1220] border-r border-slate-400/12 flex flex-col transition-transform duration-200 md:translate-x-0"
+      class="fixed md:sticky top-0 left-0 z-50 h-screen w-[220px] shrink-0 glass-shell border-r flex flex-col transition-transform duration-200 md:translate-x-0"
       :class="mobileNavOpen ? 'translate-x-0' : '-translate-x-full'"
     >
       <!-- Brand -->
       <div class="h-14 px-4 flex items-center justify-between border-b border-slate-400/10">
         <RouterLink to="/subs" class="flex items-center gap-2.5 group" @click="mobileNavOpen = false">
-          <div class="w-8 h-8 rounded-lg bg-amber-500 flex items-center justify-center shrink-0">
+          <div
+            class="w-8 h-8 rounded-lg bg-gradient-to-b from-amber-400 to-amber-500 flex items-center justify-center shrink-0 shadow-[0_0_18px_-3px_rgba(245,158,11,0.55)]"
+          >
             <Layers class="w-4 h-4 text-[#090E1A] stroke-[2.3]" />
           </div>
           <span class="text-[15px] font-semibold tracking-tight text-slate-100">Sub-Store</span>
@@ -36,11 +38,11 @@
           v-for="item in navItems"
           :key="item.to"
           :to="item.to"
-          class="flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
+          class="flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-all"
           :class="
             isNavActive(item.match)
-              ? 'bg-amber-500/12 text-amber-400 border border-amber-500/20'
-              : 'text-slate-400 hover:text-slate-100 hover:bg-slate-400/8 border border-transparent'
+              ? 'bg-amber-500/14 text-amber-300 border border-amber-500/28 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+              : 'text-slate-400 hover:text-slate-100 hover:bg-slate-400/10 border border-transparent'
           "
           @click="mobileNavOpen = false"
         >
@@ -53,7 +55,7 @@
             class="font-mono-num text-xs px-1.5 py-0.5 rounded-md min-w-[22px] text-center"
             :class="
               isNavActive(item.match)
-                ? 'bg-amber-500/20 text-amber-300'
+                ? 'bg-amber-500/22 text-amber-200'
                 : 'bg-slate-400/10 text-slate-400'
             "
           >
@@ -61,12 +63,35 @@
           </span>
         </RouterLink>
       </nav>
+
+      <!-- Quick Background Theme Switcher -->
+      <div class="p-3 border-t border-slate-400/10">
+        <button
+          type="button"
+          class="w-full px-3 py-2 rounded-lg bg-slate-950/35 hover:bg-slate-900/55 border border-slate-400/12 hover:border-slate-300/24 flex items-center justify-between gap-2 text-xs transition-colors cursor-pointer"
+          :title="`当前背景：${currentTheme.name}（点击切换）`"
+          @click="handleCycleTheme"
+        >
+          <span class="flex items-center gap-2 min-w-0 text-slate-300">
+            <Palette class="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <span class="truncate">{{ currentTheme.name }}</span>
+          </span>
+          <span class="flex items-center gap-1 shrink-0" aria-hidden="true">
+            <span
+              v-for="(color, idx) in currentTheme.swatches"
+              :key="idx"
+              class="w-2 h-2 rounded-full ring-1 ring-white/15"
+              :style="{ backgroundColor: color }"
+            />
+          </span>
+        </button>
+      </div>
     </aside>
 
     <!-- Main shell -->
     <div class="flex-1 min-w-0 flex flex-col">
       <!-- Topbar -->
-      <header class="sticky top-0 z-30 h-14 px-4 md:px-6 bg-[#0C1220]/90 backdrop-blur-md border-b border-slate-400/12 flex items-center justify-between gap-4">
+      <header class="sticky top-0 z-30 h-14 px-4 md:px-6 glass-topbar border-b flex items-center justify-between gap-4">
         <div
           v-if="app.loading"
           class="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] overflow-hidden bg-amber-500/15"
@@ -111,13 +136,19 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { RouterLink, RouterView, useRoute } from 'vue-router';
-import { ChevronRight, FileCode2, Layers, Menu, Rss, Settings, Share2, X } from 'lucide-vue-next';
+import { ChevronRight, FileCode2, Layers, Menu, Palette, Rss, Settings, Share2, X } from 'lucide-vue-next';
 import { useAppStore } from '@/stores/app';
+import { cycleThemePreset, getCurrentThemeMeta } from '@/stores/appearance';
 
 const route = useRoute();
 const app = useAppStore();
 const mobileNavOpen = ref(false);
 const layoutMounted = ref(false);
+const currentTheme = computed(() => getCurrentThemeMeta());
+
+function handleCycleTheme() {
+  cycleThemePreset();
+}
 
 const navItems = computed(() => [
   {

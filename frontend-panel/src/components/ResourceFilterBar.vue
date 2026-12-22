@@ -76,8 +76,8 @@
           class="h-[34px] px-3 rounded-[9px] border text-xs font-medium inline-flex items-center gap-2 transition-colors cursor-pointer"
           :class="
             isFacetFiltered
-              ? 'bg-amber-500/10 border-amber-500/35 text-amber-200 hover:bg-amber-500/15'
-              : 'bg-[#0A101D] border-slate-400/14 text-slate-300 hover:border-slate-400/28 hover:text-slate-100'
+              ? 'bg-amber-500/12 border-amber-500/35 text-amber-200 hover:bg-amber-500/18'
+              : 'bg-slate-950/45 border-slate-400/15 text-slate-300 hover:border-slate-300/28 hover:text-slate-100'
           "
           :aria-expanded="facetOpen"
           @click.stop="facetOpen = !facetOpen"
@@ -98,7 +98,7 @@
 
         <div
           v-if="facetOpen"
-          class="absolute left-0 top-full mt-1.5 z-40 min-w-[152px] rounded-xl bg-[#141E33] border border-slate-400/20 shadow-2xl py-1.5"
+          class="absolute left-0 top-full mt-1.5 z-40 min-w-[152px] rounded-xl glass-popover py-1.5"
         >
           <button
             v-for="opt in facetOptions"

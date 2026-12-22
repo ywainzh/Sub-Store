@@ -3,11 +3,11 @@
     <Transition name="modal-fade">
       <div
         v-if="open"
-        class="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 backdrop-blur-[3px] p-4"
+        class="fixed inset-0 z-[70] flex items-center justify-center glass-backdrop p-4"
         @click.self="$emit('close')"
       >
         <div
-          class="panel modal-card w-full max-w-[740px] h-[82vh] flex flex-col shadow-2xl overflow-hidden border-slate-400/20"
+          class="glass-modal modal-card w-full max-w-[740px] h-[82vh] flex flex-col overflow-hidden"
         >
           <!-- Header -->
           <div class="px-5 h-14 border-b border-slate-400/12 flex items-center justify-between gap-3 shrink-0">

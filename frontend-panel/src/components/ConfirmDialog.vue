@@ -2,10 +2,10 @@
   <Teleport to="body">
     <div
       v-if="open"
-      class="fixed inset-0 z-[80] flex items-center justify-center bg-black/65 backdrop-blur-[2px] p-4"
+      class="fixed inset-0 z-[80] flex items-center justify-center glass-backdrop p-4"
       @click.self="$emit('cancel')"
     >
-      <div class="panel w-full max-w-md p-5 shadow-2xl">
+      <div class="glass-modal w-full max-w-md p-5">
         <h3 class="text-base font-semibold text-slate-100">{{ title }}</h3>
         <p v-if="message" class="mt-2 text-sm text-slate-400 leading-relaxed">{{ message }}</p>
         <div class="mt-5 flex justify-end gap-2.5">

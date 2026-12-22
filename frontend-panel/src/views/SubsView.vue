@@ -225,7 +225,7 @@
                   </button>
                   <div
                     v-if="openMenuKey === `col:${col.name}`"
-                    class="absolute right-0 bottom-full mb-1.5 z-40 w-36 rounded-lg bg-[#162036] border border-slate-400/20 shadow-xl py-1 text-xs"
+                    class="absolute right-0 bottom-full mb-1.5 z-40 w-36 rounded-xl glass-popover py-1 text-xs"
                   >
                     <button
                       type="button"
@@ -420,7 +420,7 @@
                   </button>
                   <div
                     v-if="openMenuKey === `sub:${sub.name}`"
-                    class="absolute right-0 bottom-full mb-1.5 z-40 w-36 rounded-lg bg-[#162036] border border-slate-400/20 shadow-xl py-1 text-xs"
+                    class="absolute right-0 bottom-full mb-1.5 z-40 w-36 rounded-xl glass-popover py-1 text-xs"
                   >
                     <button
                       type="button"
