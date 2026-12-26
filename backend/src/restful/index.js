@@ -125,6 +125,7 @@ export default function serve() {
     }
     if ($.env.isNode) {
         // Keep Node-only modules lazy for QX / Loon / Surge script products.
+        require('./muse-import').default($app);
         require('../management/index.cjs').registerManagement($app);
     }
     // register routes

@@ -5,6 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const net = require('node:net');
 const http = require('node:http');
+const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { setTimeout: delay } = require('node:timers/promises');
 const { extractRelease } = require('../deploy/archive.cjs');
@@ -19,6 +20,7 @@ async function smoke() {
     const dataDirectory = path.join(temporary, 'data');
     fs.mkdirSync(dataDirectory);
     const { credentials, secrets } = await newCredentials();
+    const museKey = crypto.randomBytes(32).toString('base64url');
     atomicJson(path.join(temporary, 'auth.json'), credentials);
     const listener = net.createServer();
     await new Promise(resolve => listener.listen(0, '127.0.0.1', resolve));
@@ -43,6 +45,7 @@ async function smoke() {
         SUB_STORE_AUTH_SESSIONS_FILE: path.join(temporary, 'sessions.json'), SUB_STORE_PUBLIC_ORIGIN: 'https://smoke.invalid',
         SUB_STORE_CORS_ALLOWED_ORIGINS: 'https://smoke.invalid', SUB_STORE_RELEASE_MANIFEST: path.join(release, 'release-manifest.json'),
         SUB_STORE_ONLINE_MANAGEMENT: 'false',
+        SUB_STORE_MUSE_TOKEN_HASH: crypto.createHash('sha256').update(museKey).digest('hex'),
         SUB_STORE_BACKEND_SYNC_CRON: 'removed', SUB_STORE_BACKEND_UPLOAD_CRON: 'removed', SUB_STORE_BACKEND_DOWNLOAD_CRON: 'removed',
     };
     async function start() {
@@ -86,6 +89,11 @@ async function smoke() {
         assert.equal((await fetch(`${base}/api/utils/refresh`, { headers: { Cookie: cookie } })).status, 403);
         assert.equal((await fetch(`${base}/api/subs?token=${secrets.apiToken}`)).status, 401);
         assert.equal((await fetch(`${base}/api/subs`, { headers: bearer })).status, 200);
+        const musePath = `${base}/api/integrations/muse/nodes`;
+        assert.equal((await fetch(musePath, json({}))).status, 401, 'Muse requires its dedicated key');
+        assert.equal((await fetch(musePath, json({}, bearer))).status, 401, 'Management key cannot replace Muse key');
+        assert.equal((await fetch(musePath, json({ name: 'Muse-Smoke', dryRun: true, nodes: [{ name: 'Muse-US-Smoke', type: 'trojan', server: 'example.com', port: 443, password: 'synthetic-pass' }] }, { Authorization: `Bearer ${museKey}` }))).status, 409, 'Muse route is bundled and checks the target before saving');
+        assert.equal((await fetch(`${base}/api/subs`, { headers: { Authorization: `Bearer ${museKey}` } })).status, 401, 'Muse key cannot access management data');
         for (const [method, endpoint] of [
             ['GET', '/api/artifacts'], ['POST', '/api/artifacts'],
             ['GET', '/api/sync/artifacts'], ['GET', '/api/sync/artifact/legacy'],

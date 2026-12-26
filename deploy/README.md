@@ -1,5 +1,7 @@
 # Sub-Store 独立部署与版本管理
 
+Muse 自动导入节点使用独立上传密钥，配置和请求格式见 [Muse 导入接口](../docs/MUSE-IMPORT.md)。
+
 前后端统一使用 `ywainzh/Sub-Store` 的 GitHub Release。服务器只下载、校验和运行发布包，不安装 pnpm、不编译源码。Node 构建版本固定为 `.node-version` 中的 24.15.0；服务器使用 Node 24，版本不低于此值。
 
 ## 发布
