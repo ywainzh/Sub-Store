@@ -93,6 +93,11 @@ async function smoke() {
         assert.equal((await fetch(musePath, json({}))).status, 401, 'Muse requires its dedicated key');
         assert.equal((await fetch(musePath, json({}, bearer))).status, 401, 'Management key cannot replace Muse key');
         assert.equal((await fetch(musePath, json({ name: 'Muse-Smoke', dryRun: true, nodes: [{ name: 'Muse-US-Smoke', type: 'trojan', server: 'example.com', port: 443, password: 'synthetic-pass' }] }, { Authorization: `Bearer ${museKey}` }))).status, 409, 'Muse route is bundled and checks the target before saving');
+        const yamlHeaders = { Authorization: `Bearer ${museKey}`, 'Content-Type': 'application/yaml' };
+        assert.equal((await fetch(musePath, { method: 'POST', headers: yamlHeaders, body: 'name: Muse-YAML-Smoke\ndryRun: true\nproxies:\n  - name: Muse-US-YAML-Smoke\n    type: trojan\n    server: example.com\n    port: 443\n    password: synthetic-pass\n' })).status, 409, 'Raw YAML passes the real body parser and reaches target validation');
+        const badYaml = await fetch(musePath, { method: 'POST', headers: yamlHeaders, body: 'name: [private-synthetic-password' });
+        assert.equal(badYaml.status, 400);
+        assert.ok(!(await badYaml.text()).includes('private-synthetic-password'), 'YAML errors do not expose input');
         assert.equal((await fetch(`${base}/api/subs`, { headers: { Authorization: `Bearer ${museKey}` } })).status, 401, 'Muse key cannot access management data');
         for (const [method, endpoint] of [
             ['GET', '/api/artifacts'], ['POST', '/api/artifacts'],

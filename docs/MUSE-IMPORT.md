@@ -47,7 +47,55 @@
 | `nodes` | 必填，1–500 个 Mihomo 节点对象；单个订阅最终最多 500 个节点，请求最大 512 KiB |
 
 顶层只允许这四个字段。一次请求对应一条订阅；多条订阅分别请求，可以加入同一个组合。
-`nodes` 使用对象数组，不接受节点 URI 字符串、Base64 订阅、完整 YAML 配置或远程订阅 URL。
+`nodes` 使用对象数组，不接受节点 URI 字符串、Base64 订阅、带规则的完整 Clash 配置或远程订阅 URL。
+
+## YAML 上传（v0.2.7 起）
+
+同一接口、同一密钥支持 UTF-8 YAML。推荐 `Content-Type: application/yaml`，也兼容
+`text/yaml`、`application/x-yaml`、`text/x-yaml`，可附加 `charset=utf-8`。
+响应仍为 JSON，认证、节点校验、合并与完整分享同步行为与 JSON 上传相同。
+
+YAML 顶层使用 `name`、`mode`、`dryRun`、`nodes`；节点列表也可用 Mihomo 常见的 `proxies` 字段。
+`nodes` 与 `proxies` 只能选择一个。顶层 `name` 是 Sub-Store 订阅名称，必须提供。
+不接受 `rules`、`proxy-groups`、`dns` 等完整配置字段，不覆盖现有 Clash-Full 规则。
+
+保存为 `nodes.yaml`，将占位符替换为实际节点参数：
+
+```yaml
+name: Muse-导入节点
+mode: merge
+dryRun: false
+proxies:
+  - name: Muse-US-VLESS-01
+    type: vless
+    server: YOUR_NODE_SERVER
+    port: 443
+    uuid: "YOUR_NODE_UUID"
+    tls: true
+    servername: YOUR_NODE_SNI
+    network: tcp
+    udp: true
+  - name: Muse-HK-HY2-01
+    type: hysteria2
+    server: YOUR_NODE_SERVER
+    port: 443
+    password: "YOUR_NODE_PASSWORD"
+    sni: YOUR_NODE_SNI
+    udp: true
+```
+
+```bash
+curl --fail-with-body -X POST \
+  'https://sub-store.0222999.xyz/api/integrations/muse/nodes' \
+  -H 'Authorization: Bearer YOUR_MUSE_KEY' \
+  -H 'Content-Type: application/yaml' \
+  --data-binary @nodes.yaml
+```
+
+首次建议 `dryRun: true` 预检，再改为 `false` 正式保存。端口使用整数，布尔值使用 `true` / `false`；
+密码、UUID、公钥、short-id 等建议用引号，防止纯数字或特殊字符被解析为其他类型。
+支持注释，必须只有一个 YAML 文档，字段名不能重复；不使用锚点、别名、合并键或自定义标签。
+原始 YAML 与转换后的请求均受 512 KiB 限制，错误不会部分保存，也不会返回节点密码或原文。
 
 ## 节点格式
 
@@ -57,7 +105,7 @@
 节点名称避免与其他订阅节点或分组重复，本接口会检查当前批次、本地组合成员及模板分组，远程订阅重名仍由上传方避免。
 节点名是更新依据：同名节点更新连接参数；改名后旧节点在 `merge` 下仍保留，删除旧名可用 `replace`。
 
-`server` 为主机名或 IP，不含 `https://` 等 URL 前缀；`port` 必须为 1–65535 的 JSON 整数。
+`server` 为主机名或 IP，不含 `https://` 等 URL 前缀；`port` 必须为 1–65535 的整数。
 布尔字段使用 `true` / `false`，不要传字符串。协议、密码、TLS、传输字段使用 Mihomo 格式：
 
 | `type` | 关键字段 |
@@ -139,11 +187,11 @@ curl --fail-with-body -X POST \
 
 | HTTP | 含义 |
 | --- | --- |
-| 400 | 请求、节点参数或 Mihomo 转换无效 |
+| 400 | 请求、YAML 格式、节点参数或 Mihomo 转换无效 |
 | 401 | 缺少或错误的 Muse 密钥 |
 | 409 | 订阅名称冲突、手工停用/修改、节点名称冲突或目标配置异常 |
 | 413 | 请求超出大小限制 |
-| 415 | 未使用 `application/json` |
+| 415 | 未使用支持的 JSON / YAML Content-Type |
 | 429 | 请求过多；每分钟最多 120 次尝试，按 `Retry-After` 等待 |
 | 503 | 服务器未配置 Muse 密钥 |
 | 500 | 存储或内部处理失败，请联系管理员 |

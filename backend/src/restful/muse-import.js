@@ -24,6 +24,7 @@ function validName(name, max = 128) {
 
 function validateJson(value, depth = 0) {
     if (depth > 12) reject('INVALID_NODE', '节点参数嵌套过深');
+    if (typeof value === 'number' && !Number.isFinite(value)) reject('INVALID_NODE', '节点参数不能包含 NaN 或 Infinity');
     if (!value || typeof value !== 'object') return;
     for (const [key, child] of Object.entries(value)) {
         if (key.startsWith('_') || ['constructor', 'prototype'].includes(key)) {
@@ -140,10 +141,11 @@ export function importMuseNodes(body, { collectionName = '大海的海', fileNam
 
 export default function registerMuseImport(app, { env = process.env } = {}) {
     const { createMuseAuth } = require('../management/muse-auth.cjs');
+    const { parseMusePayload } = require('../management/muse-payload.cjs');
     const { success, failure } = require('../management/auth.cjs');
     app.post('/api/integrations/muse/nodes', createMuseAuth({ env }), (req, res) => {
         try {
-            const data = importMuseNodes(req.body, { collectionName: env.SUB_STORE_MUSE_COLLECTION || '大海的海', fileName: env.SUB_STORE_MUSE_FILE || 'Clash-Full' });
+            const data = importMuseNodes(parseMusePayload(req), { collectionName: env.SUB_STORE_MUSE_COLLECTION || '大海的海', fileName: env.SUB_STORE_MUSE_FILE || 'Clash-Full' });
             success(res, data, data.created && !data.dryRun ? 201 : 200);
         } catch (error) {
             // Never return parser errors, raw nodes or request credentials.

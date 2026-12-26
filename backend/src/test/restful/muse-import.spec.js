@@ -14,6 +14,7 @@ const { newCredentials } = require('../../management/auth-store.cjs');
 const { registerAuth } = require('../../management/auth.cjs');
 const { createMuseAuth } = require('../../management/muse-auth.cjs');
 const museStore = require('../../management/muse-store.cjs');
+const { parseMusePayload, MUSE_YAML_TYPES, MUSE_MAX_BYTES } = require('../../management/muse-payload.cjs');
 const token = crypto.randomBytes(32).toString('base64url');
 const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
 const node = (name = 'Muse-US-test') => ({ name, type: 'vless', server: 'example.com', port: 443, uuid: '11111111-1111-4111-8111-111111111111', tls: true, servername: 'example.com', network: 'tcp' });
@@ -35,6 +36,11 @@ async function upload(body, authorization = token, endpoint = '/api/integrations
     return { status: response.status, data: await response.json() };
 }
 
+async function uploadYaml(body, type = 'application/yaml', authorization = token) {
+    const response = await fetch(base + '/api/integrations/muse/nodes', { method: 'POST', headers: { 'Content-Type': type, Authorization: `Bearer ${authorization}` }, body: typeof body === 'string' ? body : YAML.dump(body) });
+    return { status: response.status, data: await response.json() };
+}
+
 describe('Muse node import', function () {
     before(async function () {
         root = fs.mkdtempSync(path.join(os.tmpdir(), 'muse-auth-tests-'));
@@ -51,6 +57,7 @@ describe('Muse node import', function () {
         $.info = $.error = $.warn = () => {};
         const app = express();
         app.use(express.json());
+        app.use(express.raw({ type: MUSE_YAML_TYPES, limit: MUSE_MAX_BYTES }));
         registerMuseImport(app, { env });
         registerAuth(app, { env });
         app.get('/api/subs', (req, res) => res.json({ status: 'success' }));
@@ -85,6 +92,41 @@ describe('Muse node import', function () {
     it('rejects absent, wrong and administrator credentials for the dedicated import endpoint', async function () {
         for (const key of [null, 'incorrect', secrets.apiToken]) expect((await upload(requestBody(), key)).status).to.equal(401);
         expect(writes).to.equal(0);
+    });
+
+    it('accepts YAML nodes and proxies with the existing key and shares the same merge semantics', async function () {
+        const before = JSON.stringify({ files: $.cache.files, tokens: $.cache.tokens });
+        for (const type of MUSE_YAML_TYPES) {
+            const result = await uploadYaml({ name: 'Muse-Test', mode: 'merge', dryRun: true, proxies: [node()] }, type + '; charset=utf-8');
+            expect(result.status).to.equal(200);
+            expect(result.data.data).to.include({ dryRun: true, total: 1 });
+        }
+        expect(writes).to.equal(0);
+        expect((await uploadYaml(requestBody())).status).to.equal(201);
+        expect((await uploadYaml({ name: 'Muse-Test', proxies: [node()] })).data.data).to.include({ unchanged: 1, total: 1 });
+        expect((await upload(requestBody([node('Muse-JP-test')]))).data.data.total).to.equal(2);
+        const output = YAML.parse(await produceArtifact({ type: 'file', name: 'Clash-Full' }));
+        expect(output.proxies.map(item => item.name)).to.deep.equal(['Muse-US-test', 'Muse-JP-test']);
+        expect(JSON.stringify({ files: $.cache.files, tokens: $.cache.tokens })).to.equal(before);
+    });
+
+    it('rejects invalid YAML and unsupported formats without changing data or exposing raw nodes', async function () {
+        const before = JSON.stringify($.cache);
+        for (const text of ['name: [secret-password', 'name: A\nname: B\nnodes: []', '---\nname: A\n---\nname: B', 'name: A\nnodes: &nodes []\nproxies: *nodes', 'name: A\nnodes: !unsafe []', 'name: A\nnodes: *missing', 'name: A\nnodes: [{ <<: { type: trojan } }]', YAML.dump({ ...requestBody(), proxies: [node()] }), YAML.dump(requestBody([{ ...node(), port: '443' }])), YAML.dump(requestBody()).replace('port: 443', 'port: .inf')]) {
+            const result = await uploadYaml(text);
+            expect(result.status).to.equal(400);
+            expect(JSON.stringify(result.data)).not.to.contain('secret-password');
+            expect(JSON.stringify($.cache)).to.equal(before);
+        }
+        expect((await uploadYaml('invalid: [', 'application/yaml', 'wrong')).status).to.equal(401);
+        expect((await uploadYaml(requestBody(), 'text/plain')).status).to.equal(415);
+        expect(writes).to.equal(0);
+    });
+
+    it('enforces YAML byte and UTF-8 limits before parsing', function () {
+        expect(() => parseMusePayload({ museBodyFormat: 'yaml', body: Buffer.alloc(MUSE_MAX_BYTES + 1) })).to.throw('512 KiB');
+        expect(() => parseMusePayload({ museBodyFormat: 'yaml', body: Buffer.from([0xff]) })).to.throw('YAML 格式无效');
+        expect(() => parseMusePayload({ museBodyFormat: 'yaml', body: Buffer.from('name: A\nnodes: [{ [a, b]: value }]') })).to.throw('YAML 格式无效');
     });
 
     it('does not authorize any other management route with the Muse key', async function () {

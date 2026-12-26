@@ -100,6 +100,8 @@ export default function express({ substore: $, port, host }) {
         app.use(
             bodyParser.urlencoded({ verify: rawBodySaver, extended: true }),
         );
+        const { MUSE_YAML_TYPES, MUSE_MAX_BYTES } = require('../management/muse-payload.cjs');
+        app.use(bodyParser.raw({ verify: rawBodySaver, type: MUSE_YAML_TYPES, limit: MUSE_MAX_BYTES }));
         app.use(bodyParser.raw({ verify: rawBodySaver, type: '*/*' }));
 
         // adapter

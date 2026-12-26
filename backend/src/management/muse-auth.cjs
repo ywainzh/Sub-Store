@@ -2,6 +2,7 @@
 
 const crypto = require('node:crypto');
 const { failure } = require('./auth.cjs');
+const { MUSE_YAML_TYPES } = require('./muse-payload.cjs');
 
 // A separate capability: this token never authenticates management routes.
 function createMuseAuth({ env = process.env, now = Date.now } = {}) {
@@ -24,7 +25,9 @@ function createMuseAuth({ env = process.env, now = Date.now } = {}) {
         // Credentials must not reach subscription processing, storage or logs.
         for (const key of ['authorization', 'cookie', 'x-csrf-token']) delete req.headers[key];
         delete req.rawBody;
-        if (!req.is('application/json')) return failure(res, 'INVALID_CONTENT_TYPE', '请使用 application/json', 415);
+        if (req.is('application/json')) req.museBodyFormat = 'json';
+        else if (req.is(MUSE_YAML_TYPES)) req.museBodyFormat = 'yaml';
+        else return failure(res, 'INVALID_CONTENT_TYPE', '请使用 application/json 或 application/yaml', 415);
         next();
     };
 }
